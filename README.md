@@ -1,0 +1,16 @@
+# Darts din mână
+
+Joc de darts în browser, controlat cu mâinile prin camera web.
+
+- **Urmărirea mâinilor:** MediaPipe Hand Landmarker (rulează local, în browser)
+- **Grafică 3D:** Three.js
+- **Modelul mâinii:** WebXR Input Profiles `generic-hand` (licență MIT)
+
+## Cum se joacă
+1. Ciupește (degetul mare + arătătorul) ca să iei o săgeată.
+2. Ochește mișcând mâna; cercul de pe tablă arată unde ținești.
+3. Aruncă: împinge repede mâna spre ecran și deschide degetele.
+
+Camera merge doar pe o adresă `https://` (de exemplu GitHub Pages) sau pe `localhost`.
+
+`cub.html` este prima versiune: un cub pe care îl apuci, rotești și arunci.

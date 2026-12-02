@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Darts din mână</title>
+<style>
+:root{--ink:#f2f4f8;--muted:#9aa3b5;--accent:#e8423c;--ok:#5ee6a8;--gold:#ffc857;--panel:rgba(14,18,28,.8)}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b0e15;color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden}
+#scene{position:fixed;inset:0;display:block;width:100%;height:100%;z-index:1;touch-action:none}
+#video{position:fixed;right:16px;bottom:16px;width:220px;border-radius:10px;transform:scaleX(-1);border:1px solid #2a3245;opacity:.9;background:#000;z-index:3}
+#video.bg{inset:0;width:100%;height:100%;object-fit:cover;border-radius:0;border:0;opacity:1;filter:brightness(.8);z-index:0}
+#video.off{display:none}
+.panel{position:fixed;background:var(--panel);border:1px solid #2a3245;border-radius:12px;backdrop-filter:blur(6px);z-index:4}
+#help{left:16px;top:16px;max-width:320px;padding:14px 16px}
+h1{font-size:20px;margin:0 0 6px;letter-spacing:-.01em}
+#status{color:var(--muted);margin:0 0 10px;min-height:2.8em}
+#status b{color:var(--ok);font-weight:600}
+ol{margin:0 0 12px;padding-left:20px;color:#c9cfdb}
+li{margin:2px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;color:var(--ink);background:#1c2333;border:1px solid #34405a;border-radius:8px;padding:8px 12px;cursor:pointer}
+button:hover{background:#26304a}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+#score{right:16px;top:16px;padding:12px 16px;min-width:200px}
+#score .big{font-size:40px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.lbl{color:var(--muted);font-size:13px}
+#score .line{display:flex;justify-content:space-between;gap:16px;margin-top:8px;font-variant-numeric:tabular-nums}
+#darts{display:flex;gap:6px;margin-top:10px}
+#darts span{width:12px;height:30px;border-radius:3px;background:var(--gold)}
+#darts span.used{background:#333b4f}
+#throws{margin-top:8px;display:flex;gap:6px;font-size:13px;color:#c9cfdb;min-height:1.4em}
+#throws span{background:#1c2333;border-radius:6px;padding:1px 7px}
+#hit{position:fixed;left:50%;top:18%;transform:translateX(-50%);font-size:44px;font-weight:800;letter-spacing:-.02em;color:#fff;text-shadow:0 3px 18px rgba(0,0,0,.7);pointer-events:none;opacity:0;white-space:nowrap;z-index:4}
+#hit.show{animation:pop 1.4s ease-out forwards}
+@keyframes pop{0%{opacity:0;transform:translateX(-50%) scale(.7)}12%{opacity:1;transform:translateX(-50%) scale(1.08)}25%{transform:translateX(-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translateX(-50%) translateY(-20px)}}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,7,12,.72);z-index:5}
+.overlay[hidden]{display:none}
+.card{background:var(--panel);border:1px solid #2a3245;border-radius:14px;padding:24px 26px;max-width:400px;margin:16px}
+.card p{color:#c9cfdb;margin:6px 0 16px}
+#err{color:#ff8a80;margin-top:10px}
+#final{font-size:56px;font-weight:800;line-height:1;margin:6px 0}
+@media(max-width:700px){#help{max-width:calc(100% - 32px);top:auto;bottom:16px}#help ol{display:none}#video:not(.bg){width:120px;top:16px;left:16px;bottom:auto;right:auto}#hit{font-size:32px}#score{padding:8px 12px;min-width:0}#score .big{font-size:28px}#score .line{margin-top:4px}#darts span{height:20px}}
+@media(prefers-reduced-motion:reduce){#hit.show{animation:none;opacity:1}}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<video id="video" playsinline muted class="off"></video>
+
+<div id="help" class="panel">
+  <h1>Darts din mână</h1>
+  <p id="status">Alege cum vrei să joci.</p>
+  <ol>
+    <li><b>Ciupește</b> (degetul mare + arătătorul) ca să iei o săgeată</li>
+    <li><b>Ochește</b> mișcând mâna; cercul de pe tablă arată unde ținești</li>
+    <li><b>Aruncă</b>: împinge repede mâna spre ecran și deschide degetele</li>
+  </ol>
+  <div class="row">
+    <button id="newGame">Joc nou</button>
+    <button id="toggleVideo">Video pe fundal</button>
+    <button id="flipHands" title="Dacă mâinile 3D apar întoarse (palma în loc de dosul palmei)">Inversează mâinile</button>
+  </div>
+</div>
+
+<div id="score" class="panel">
+  <div class="lbl" id="roundLbl">Runda 1 din 5</div>
+  <div class="big" id="total">0</div>
+  <div class="line"><span class="lbl">Runda asta</span><b id="roundScore">0</b></div>
+  <div class="line"><span class="lbl">Record</span><b id="best">0</b></div>
+  <div id="darts"><span></span><span></span><span></span></div>
+  <div id="throws"></div>
+</div>
+
+<div id="hit"></div>
+
+<div id="start" class="overlay">
+  <div class="card">
+    <h1>Darts din mână</h1>
+    <p>5 runde a câte 3 săgeți. Ia săgeata cu un ciupit, ochește și arunc-o cu o mișcare rapidă spre ecran. Camera rulează doar în browserul tău, nimic nu pleacă nicăieri.</p>
+    <div class="row">
+      <button class="primary" id="go">Pornește camera</button>
+      <button id="mouse">Joacă fără cameră</button>
+    </div>
+    <div id="err"></div>
+  </div>
+</div>
+
+<div id="over" class="overlay" hidden>
+  <div class="card">
+    <div class="lbl">Joc terminat</div>
+    <div id="final">0</div>
+    <p id="finalMsg"></p>
+    <button class="primary" id="again">Încă un joc</button>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "@mediapipe/tasks-vision":"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs"
+}}
+</script>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
+
+const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+// model 3D de mână articulat (WebXR Input Profiles, licență MIT)
+const HAND_URL = "https://cdn.jsdelivr.net/npm/@webxr-input-profiles/assets@1.0.19/dist/profiles/generic-hand/";
+const $ = id => document.getElementById(id);
+
+// ================= Scena =================
+const canvas = $("scene");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setClearColor(0x000000, 0);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const fog = new THREE.Fog(0x0b0e15, 14, 30);
+scene.fog = fog;
+const camera = new THREE.PerspectiveCamera(42, 1, 0.05, 100);
+camera.position.set(0, 1.7, 3);
+camera.lookAt(0, 1.7, -7);
+
+scene.add(new THREE.HemisphereLight(0xb9c4e0, 0x1a1410, 0.5));
+const key = new THREE.DirectionalLight(0xfff0e0, 1.3);   // lumina pentru mâini
+key.position.set(2, 5, 6);
+scene.add(key);
+const spot = new THREE.SpotLight(0xfff1dc, 60, 14, 0.42, 0.5, 1.4);
+spot.position.set(0, 5.2, -3.2);
+spot.target.position.set(0, 1.7, -7);
+spot.castShadow = true;
+spot.shadow.mapSize.set(2048, 2048);
+spot.shadow.bias = -0.0005;
+scene.add(spot, spot.target);
+const envTex = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+
+const wall = new THREE.Mesh(new THREE.PlaneGeometry(40, 14), new THREE.MeshStandardMaterial({ color: 0x232a3a, roughness: 0.95 }));
+wall.position.set(0, 6, -7.3); wall.receiveShadow = true; scene.add(wall);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.85 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+
+// ================= Tabla de darts =================
+const R = 1.5;                       // raza tablei în lume (= 225 mm)
+const BOARD_C = new THREE.Vector3(0, 1.7, -6.99);
+const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+const MM = { bull: 6.35, outer: 15.9, tIn: 99, tOut: 107, dIn: 162, dOut: 170, edge: 225 };
+
+function boardTexture() {
+  const S = 2048, c = document.createElement("canvas"); c.width = c.height = S;
+  const g = c.getContext("2d"), k = S / 2 / MM.edge, cx = S / 2, cy = S / 2;
+  const C = { dark: "#1b1b1b", light: "#efe3c4", red: "#d4302b", green: "#1f8a4c" };
+  g.fillStyle = "#111"; g.beginPath(); g.arc(cx, cy, S / 2, 0, 7); g.fill();
+  const wedge = (r0, r1, a0, a1, col) => {
+    g.fillStyle = col; g.beginPath();
+    g.arc(cx, cy, r1 * k, a0, a1); g.arc(cx, cy, r0 * k, a1, a0, true); g.closePath(); g.fill();
+  };
+  ORDER.forEach((n, i) => {
+    const a0 = THREE.MathUtils.degToRad(i * 18 - 9 - 90), a1 = a0 + Math.PI / 10;
+    const even = i % 2 === 0;
+    wedge(MM.outer, MM.tIn, a0, a1, even ? C.dark : C.light);
+    wedge(MM.tIn, MM.tOut, a0, a1, even ? C.red : C.green);
+    wedge(MM.tOut, MM.dIn, a0, a1, even ? C.dark : C.light);
+    wedge(MM.dIn, MM.dOut, a0, a1, even ? C.red : C.green);
+    const am = a0 + Math.PI / 20, rn = 197 * k;
+    g.save(); g.translate(cx + Math.cos(am) * rn, cy + Math.sin(am) * rn); g.rotate(am + Math.PI / 2);
+    g.fillStyle = "#f4f1ea"; g.font = `700 ${Math.round(34 * k)}px system-ui,sans-serif`;
+    g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(n, 0, 0); g.restore();
+  });
+  g.fillStyle = C.green; g.beginPath(); g.arc(cx, cy, MM.outer * k, 0, 7); g.fill();
+  g.fillStyle = C.red; g.beginPath(); g.arc(cx, cy, MM.bull * k, 0, 7); g.fill();
+  g.strokeStyle = "rgba(200,205,215,.75)"; g.lineWidth = 2.2;
+  [MM.bull, MM.outer, MM.tIn, MM.tOut, MM.dIn, MM.dOut].forEach(r => { g.beginPath(); g.arc(cx, cy, r * k, 0, 7); g.stroke(); });
+  for (let i = 0; i < 20; i++) {
+    const a = THREE.MathUtils.degToRad(i * 18 - 9 - 90);
+    g.beginPath(); g.moveTo(cx + Math.cos(a) * MM.outer * k, cy + Math.sin(a) * MM.outer * k);
+    g.lineTo(cx + Math.cos(a) * MM.dOut * k, cy + Math.sin(a) * MM.dOut * k); g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+const backing = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.16, R * 1.16, 0.18, 96).rotateX(Math.PI / 2),
+  new THREE.MeshStandardMaterial({ color: 0x15110d, roughness: 0.7 }));
+backing.position.set(0, 1.7, -7.09); backing.castShadow = backing.receiveShadow = true; scene.add(backing);
+const face = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.MeshStandardMaterial({ map: boardTexture(), roughness: 0.85 }));
+face.position.copy(BOARD_C); face.receiveShadow = true; scene.add(face);
+
+function scoreAt(x, y) {
+  const r = Math.hypot(x, y) / R * MM.edge;
+  if (r > MM.dOut) return { pts: 0, label: "Pe lângă", short: "0" };
+  if (r <= MM.bull) return { pts: 50, label: "BULLSEYE!", short: "50" };
+  if (r <= MM.outer) return { pts: 25, label: "Bull 25", short: "25" };
+  const ang = (THREE.MathUtils.radToDeg(Math.atan2(x, y)) + 360 + 9) % 360;
+  const n = ORDER[Math.floor(ang / 18)];
+  if (r >= MM.tIn && r <= MM.tOut) return { pts: n * 3, label: `Triplu ${n}`, short: `T${n}` };
+  if (r >= MM.dIn) return { pts: n * 2, label: `Dublu ${n}`, short: `D${n}` };
+  return { pts: n, label: `${n}`, short: `${n}` };
+}
+
+// ================= Săgeți =================
+const DART_COLORS = [0xe8423c, 0x3c8de8, 0xffc857];
+const DS = 0.95, TIP = 0.44 * DS;   // vârful e la +z
+const barrelGeo = new THREE.CylinderGeometry(0.024, 0.032, 0.24, 20).rotateX(Math.PI / 2).translate(0, 0, 0.12);
+const tipGeo = new THREE.ConeGeometry(0.009, 0.2, 10).rotateX(Math.PI / 2).translate(0, 0, 0.34);
+const shaftGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.25, 10).rotateX(Math.PI / 2).translate(0, 0, -0.12);
+const finShape = new THREE.Shape();
+finShape.moveTo(-0.1, -0.31); finShape.lineTo(0.1, -0.31); finShape.lineTo(0.03, -0.11); finShape.lineTo(-0.03, -0.11); finShape.closePath();
+const finGeo = new THREE.ShapeGeometry(finShape).rotateX(Math.PI / 2);
+const metal = new THREE.MeshStandardMaterial({ color: 0xaab2c0, metalness: 0.85, roughness: 0.3, envMap: envTex, envMapIntensity: 0.6 });
+const steel = new THREE.MeshStandardMaterial({ color: 0xdfe3ea, metalness: 1, roughness: 0.2, envMap: envTex, envMapIntensity: 0.6 });
+function makeDart(color) {
+  const g = new THREE.Group();
+  const fm = new THREE.MeshStandardMaterial({ color, roughness: 0.5, side: THREE.DoubleSide });
+  const sm = new THREE.MeshStandardMaterial({ color: 0x20242e, roughness: 0.4 });
+  [new THREE.Mesh(barrelGeo, metal), new THREE.Mesh(tipGeo, steel), new THREE.Mesh(shaftGeo, sm),
+   new THREE.Mesh(finGeo, fm), new THREE.Mesh(finGeo.clone().rotateZ(Math.PI / 2), fm)]
+    .forEach(m => { m.castShadow = true; g.add(m); });
+  g.scale.setScalar(DS);
+  g.visible = false;
+  scene.add(g);
+  return { obj: g, state: "ready", tip: new THREE.Vector3(), vel: new THREE.Vector3() };
+}
+const darts = DART_COLORS.map(makeDart);
+const _dir = new THREE.Vector3(), _look = new THREE.Vector3();
+function placeDart(d, dir) {        // pune săgeata cu vârful în d.tip, orientată după dir
+  _dir.copy(dir).normalize();
+  d.obj.position.copy(d.tip).addScaledVector(_dir, -TIP);
+  d.obj.lookAt(_look.copy(d.obj.position).add(_dir));
+}
+
+const reticle = new THREE.Mesh(new THREE.RingGeometry(0.07, 0.1, 40), new THREE.MeshBasicMaterial({ color: 0x5ee6a8, transparent: true, opacity: 0.9, depthTest: false }));
+reticle.renderOrder = 10; reticle.visible = false; scene.add(reticle);
+
+// ================= Mâini realiste =================
+// Pielea: material fizic cu „sheen” (lumina care trece prin piele) și pori fini
+function skinTextures() {
+  const N = 512, c = document.createElement("canvas"); c.width = c.height = N;
+  const g = c.getContext("2d"), img = g.createImageData(N, N);
+  for (let i = 0; i < N * N; i++) { const v = 118 + Math.random() * 20; img.data.set([v, v, v, 255], i * 4); }
+  g.putImageData(img, 0, 0);
+  const bump = new THREE.CanvasTexture(c); bump.wrapS = bump.wrapT = THREE.RepeatWrapping; bump.repeat.set(6, 6);
+  const c2 = document.createElement("canvas"); c2.width = c2.height = 256;
+  const g2 = c2.getContext("2d"); g2.fillStyle = "#fff"; g2.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 90; i++) {   // pete fine, ușor roșiatice, ca la pielea reală
+    const x = Math.random() * 256, y = Math.random() * 256, r = 6 + Math.random() * 22;
+    const gr = g2.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, `rgba(${200 + Math.random() * 40},${150 + Math.random() * 30},${140 + Math.random() * 30},.09)`);
+    gr.addColorStop(1, "rgba(255,255,255,0)");
+    g2.fillStyle = gr; g2.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  const map = new THREE.CanvasTexture(c2); map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping; map.repeat.set(2, 2);
+  return { bump, map };
+}
+const skinTex = skinTextures();
+const skin = new THREE.MeshPhysicalMaterial({
+  color: 0xcf9474, map: skinTex.map, roughness: 0.52, bumpMap: skinTex.bump, bumpScale: 0.35,
+  sheen: 0.7, sheenColor: new THREE.Color(0xff9a7a), sheenRoughness: 0.45,
+  clearcoat: 0.08, clearcoatRoughness: 0.55, envMap: envTex, envMapIntensity: 0.45,
+});
+const nailMat = new THREE.MeshPhysicalMaterial({ color: 0xf2cfc2, roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.2, envMap: envTex, envMapIntensity: 0.7 });
+const sleeveMat = new THREE.MeshStandardMaterial({ color: 0x2b3550, roughness: 0.92 });
+const cuffMat = new THREE.MeshStandardMaterial({ color: 0x232b42, roughness: 0.85 });
+
+const XR_JOINTS = ["wrist",
+  "thumb-metacarpal", "thumb-phalanx-proximal", "thumb-phalanx-distal", "thumb-tip",
+  "index-finger-metacarpal", "index-finger-phalanx-proximal", "index-finger-phalanx-intermediate", "index-finger-phalanx-distal", "index-finger-tip",
+  "middle-finger-metacarpal", "middle-finger-phalanx-proximal", "middle-finger-phalanx-intermediate", "middle-finger-phalanx-distal", "middle-finger-tip",
+  "ring-finger-metacarpal", "ring-finger-phalanx-proximal", "ring-finger-phalanx-intermediate", "ring-finger-phalanx-distal", "ring-finger-tip",
+  "pinky-finger-metacarpal", "pinky-finger-phalanx-proximal", "pinky-finger-phalanx-intermediate", "pinky-finger-phalanx-distal", "pinky-finger-tip"];
+// de unde vine fiecare încheietură a modelului, din cele 21 de puncte MediaPipe
+const SRC = [[0], [1], [2], [3], [4], [0, 5, .33], [5], [6], [7], [8], [0, 9, .33], [9], [10], [11], [12],
+  [0, 13, .33], [13], [14], [15], [16], [0, 17, .33], [17], [18], [19], [20]];
+const TIPS_XR = new Set([4, 9, 14, 19, 24]);
+const NEXT = XR_JOINTS.map((_, i) => i === 0 ? 11 : TIPS_XR.has(i) ? -1 : i + 1);
+// unghii: [os, y (spre dosul degetului), z (spre vârf), lățime, lungime] în metri
+const NAILS = [[3, 0.0054, -0.016, 0.0072, 0.0085], [8, 0.0063, -0.0155, 0.0058, 0.0075], [13, 0.0059, -0.0165, 0.006, 0.0078],
+  [18, 0.0058, -0.016, 0.0056, 0.0074], [23, 0.0054, -0.0145, 0.005, 0.0066]];
+const HAND_SCALE = 3.8;   // unități din scenă pe metru
+
+const _f = new THREE.Vector3(), _xa = new THREE.Vector3(), _ya = new THREE.Vector3(), _n = new THREE.Vector3();
+const _mat = new THREE.Matrix4(), _q = new THREE.Quaternion();
+function frameQuat(f, n, out) {     // orientare construită din direcția osului și normala palmei
+  _f.copy(f).normalize();
+  _xa.copy(n).addScaledVector(_f, -n.dot(_f)).normalize();
+  _ya.crossVectors(_f, _xa);
+  return out.setFromRotationMatrix(_mat.makeBasis(_xa, _ya, _f));
+}
+function palmNormal(p, out) { // p = poziții XR; aceeași formulă și în repaus și live
+  return out.crossVectors(_xa.subVectors(p[6], p[0]), _ya.subVectors(p[21], p[0])).normalize();
+}
+function dirOf(p, i, out) { return NEXT[i] >= 0 ? out.subVectors(p[NEXT[i]], p[i]) : out.subVectors(p[i], p[i - 1]); }
+
+const handAssets = {};
+const handsReady = (async () => {
+  const loader = new GLTFLoader();
+  for (const side of ["left", "right"]) handAssets[side] = (await loader.loadAsync(HAND_URL + side + ".glb")).scene;
+  return true;
+})().catch(e => { console.warn("Modelul de mână nu s-a încărcat, folosesc scheletul simplu.", e); return false; });
+
+function makeRig(side) {
+  const root = SkeletonUtils.clone(handAssets[side]);
+  root.traverse(o => { if (o.isSkinnedMesh) { o.material = skin; o.frustumCulled = false; } });
+  const bones = XR_JOINTS.map(n => root.getObjectByName(n));
+  const restPos = bones.map(b => b.position.clone());
+  const n = palmNormal(restPos, new THREE.Vector3());
+  // restOff = cum e rotit osul față de cadrul (direcție, normală) în poziția de repaus
+  const restOff = bones.map((b, i) => frameQuat(dirOf(restPos, i, new THREE.Vector3()), n, new THREE.Quaternion()).invert().multiply(b.quaternion));
+  NAILS.forEach(([bi, y, z, w, l]) => {
+    const nail = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 12), nailMat);
+    nail.scale.set(w / 2, 0.0011, l / 2); nail.position.set(0, y, z);
+    bones[bi].add(nail);
+  });
+  const group = new THREE.Group(); group.add(root); group.scale.setScalar(HAND_SCALE); group.visible = false;
+  scene.add(group);
+  return { group, bones, restOff, cur: restPos.map(p => p.clone()) };
+}
+function makeForearm() {   // antebraț + mânecă de pulover, ca mâna să nu se termine brusc
+  const g = new THREE.Group();
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.026, 0.15, 28, 1, true).translate(0, 0.065, 0), skin);
+  const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.046, 0.32, 28).translate(0, 0.29, 0), sleeveMat);
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.008, 10, 28).rotateX(Math.PI / 2).translate(0, 0.135, 0), cuffMat);
+  g.add(arm, sleeve, cuff); g.scale.setScalar(HAND_SCALE); g.visible = false; scene.add(g);
+  return g;
+}
+
+// rezervă: scheletul simplu (dacă modelul 3D nu se încarcă)
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+function makeHand(color) {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.3 });
+  const joints = [];
+  for (let i = 0; i < 21; i++) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), mat); g.add(s); joints.push(s); }
+  const lineGeo = new THREE.BufferGeometry();
+  lineGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(BONES.length * 6), 3));
+  const lines = new THREE.LineSegments(lineGeo, new THREE.LineBasicMaterial({ color }));
+  g.add(lines); g.visible = false; scene.add(g);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, 32), new THREE.MeshBasicMaterial({ color: 0x6b7590, transparent: true, side: THREE.DoubleSide, depthTest: false }));
+  ring.renderOrder = 11; ring.visible = false; scene.add(ring);
+  return { skeleton: g, joints, lines, ring, rigs: null, forearm: makeForearm(), side: "right",
+    pts: Array.from({ length: 21 }, () => new THREE.Vector3()), local: Array.from({ length: 21 }, () => new THREE.Vector3()),
+    anchor: new THREE.Vector3(), pinch: false, ratio: 1, openFrames: 0, pinchPt: new THREE.Vector3(), seen: false, lost: 0 };
+}
+const hands = [makeHand(0x9fc4ff), makeHand(0xffd59f)];
+handsReady.then(ok => { if (ok) hands.forEach(h => { h.rigs = { left: makeRig("left"), right: makeRig("right") }; }); });
+
+let flipSides = false;
+try { flipSides = localStorage.getItem("darts-flip") === "1"; } catch {}
+
+// Din MediaPipe în scenă. Ecranul e ca o fereastră: mâna spre ecran = mai adânc în scenă,
+// stânga-dreapta oglindit. Asta e o rotație (nu oglindire), deci mâna dreaptă rămâne dreaptă.
+const HAND_DIST = 2.6;
+const toScene = (w, o) => o.set(-w.x, -w.y, w.z);
+const _w0 = new THREE.Vector3(), _wk = new THREE.Vector3(), _anchor = new THREE.Vector3();
+function updateHand(h, lms, wl, side) {
+  const fresh = !h.seen;
+  const palm = Math.hypot(lms[0].x - lms[9].x, lms[0].y - lms[9].y);
+  const depth = THREE.MathUtils.clamp((palm - 0.17) * 7, -1.2, 1.4);
+  const halfH = HAND_DIST * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), halfW = halfH * camera.aspect;
+  _anchor.set((0.5 - lms[0].x) * 2 * halfW, (0.5 - lms[0].y) * 2 * halfH, -HAND_DIST - depth).add(camera.position);
+  if (fresh) h.anchor.copy(_anchor); else h.anchor.lerp(_anchor, 0.6);
+  toScene(wl[0], _w0);
+  for (let k = 0; k < 21; k++) {
+    toScene(wl[k], _wk).sub(_w0);
+    if (fresh || h.side !== side) h.local[k].copy(_wk); else h.local[k].lerp(_wk, 0.6);
+    h.pts[k].copy(h.anchor).addScaledVector(h.local[k], HAND_SCALE);
+  }
+  h.side = side;
+  // ciupit, în metri reali
+  const d3 = (a, b) => Math.hypot(wl[a].x - wl[b].x, wl[a].y - wl[b].y, wl[a].z - wl[b].z);
+  const ratio = Math.min(d3(4, 8), d3(4, 7) * 1.1) / Math.max(d3(0, 9), 1e-3);
+  h.ratio = fresh ? ratio : THREE.MathUtils.lerp(h.ratio, ratio, 0.6);
+  if (!h.pinch && h.ratio < PINCH_ON) { h.pinch = true; h.openFrames = 0; }
+  else if (h.pinch && h.ratio > PINCH_OFF) { if (++h.openFrames >= 2) h.pinch = false; }
+  else h.openFrames = 0;
+  h.pinchPt.addVectors(h.pts[4], h.pts[8]).multiplyScalar(0.5);
+  h.seen = true; h.lost = 0;
+}
+const PINCH_ON = 0.42, PINCH_OFF = 0.6;
+
+const _fw = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
+function drawHand(h, i) {
+  const rig = h.rigs && h.rigs[h.side];
+  if (h.rigs) h.rigs[h.side === "left" ? "right" : "left"].group.visible = false;
+  if (rig) {
+    h.skeleton.visible = false;
+    rig.group.visible = true; rig.group.position.copy(h.anchor);
+    SRC.forEach((s, j) => {
+      if (s.length === 1) rig.cur[j].copy(h.local[s[0]]); else rig.cur[j].lerpVectors(h.local[s[0]], h.local[s[1]], s[2]);
+      rig.bones[j].position.copy(rig.cur[j]);
+    });
+    palmNormal(rig.cur, _n);
+    rig.bones.forEach((b, j) => b.quaternion.multiplyQuaternions(frameQuat(dirOf(rig.cur, j, _fw), _n, _q), rig.restOff[j]));
+    // antebrațul pleacă din încheietură înapoi spre tine și în jos
+    _fw.subVectors(h.local[9], h.local[0]).normalize().multiplyScalar(-0.55).add(_look.set(0, -0.55, 0.7)).normalize();
+    h.forearm.visible = true; h.forearm.position.copy(h.anchor); h.forearm.quaternion.setFromUnitVectors(_UP, _fw);
+  } else {
+    h.skeleton.visible = true;
+    h.joints.forEach((j, k) => j.position.copy(h.pts[k]));
+    const arr = h.lines.geometry.attributes.position.array;
+    BONES.forEach(([a, b], k) => { h.pts[a].toArray(arr, k * 6); h.pts[b].toArray(arr, k * 6 + 3); });
+    h.lines.geometry.attributes.position.needsUpdate = true;
+  }
+  const t = THREE.MathUtils.clamp((h.ratio - PINCH_ON) / (1 - PINCH_ON), 0, 1);
+  h.ring.position.copy(h.pinchPt); h.ring.lookAt(camera.position);
+  h.ring.scale.setScalar(h.pinch ? 1 : 1 + t * 0.8);
+  h.ring.material.color.set(h.pinch ? 0x5ee6a8 : 0xc9cfdb);
+  h.ring.material.opacity = h.pinch ? 1 : 0.15 + (1 - t) * 0.5;
+  h.ring.visible = !(held && held.by === i);
+}
+function hideHand(h) {
+  h.skeleton.visible = false; h.ring.visible = false; h.forearm.visible = false;
+  if (h.rigs) { h.rigs.left.group.visible = false; h.rigs.right.group.visible = false; }
+}
+
+function processResults(res) {
+  const found = res.landmarks || [], worlds = res.worldLandmarks || [], hd = res.handedness || res.handednesses || [];
+  hands.forEach((h, i) => {
+    const lms = found[i], wl = worlds[i];
+    if (!lms || !wl) { if (++h.lost > 4) { h.seen = false; h.pinch = false; hideHand(h); } return; }
+    // MediaPipe presupune imagine oglindită; noi îi dăm imaginea normală, deci etichetele sunt inversate
+    const label = (hd[i] && hd[i][0] && hd[i][0].categoryName) || "Left";
+    const side = (label === "Left") !== flipSides ? "right" : "left";
+    updateHand(h, lms, wl, side);
+  });
+}
+window.__handTest = processResults;   // folosit doar la testare
+
+// raza de la cameră prin punctul p, până la planul tablei
+function aimThrough(p, out) {
+  const t = (BOARD_C.z - camera.position.z) / (p.z - camera.position.z);
+  return out.copy(p).sub(camera.position).multiplyScalar(t).add(camera.position);
+}
+
+// ================= Sunete mici =================
+let audio = null;
+function initAudio() { try { audio = audio || new AudioContext(); audio.resume(); } catch {} }
+function thunk(strong) {
+  if (!audio) return;
+  const n = audio.createBufferSource(), len = Math.floor(audio.sampleRate * 0.12), buf = audio.createBuffer(1, len, audio.sampleRate);
+  const d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+  n.buffer = buf;
+  const f = audio.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = strong ? 900 : 500;
+  const gn = audio.createGain(); gn.gain.value = strong ? 0.9 : 0.5;
+  n.connect(f).connect(gn).connect(audio.destination); n.start();
+}
+function cheer() {
+  if (!audio) return;
+  [660, 880, 1320].forEach((fr, i) => {
+    const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.09;
+    o.frequency.value = fr; o.type = "triangle";
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + 0.3);
+  });
+}
+
+// ================= Joc =================
+const ROUNDS = 5;
+let best = 0; try { best = +localStorage.getItem("darts-best") || 0; } catch {}
+const game = { round: 1, thrown: 0, total: 0, roundScore: 0, phase: "play", throws: [], collectAt: 0 };
+let held = null;                // { dart, by: indexMână | "mouse" }
+const history = [];             // { t, p, aim } cât timp ții săgeata
+const aimSmooth = new THREE.Vector3().copy(BOARD_C);
+
+function newGame() {
+  Object.assign(game, { round: 1, thrown: 0, total: 0, roundScore: 0, phase: "play", throws: [] });
+  darts.forEach(d => { d.state = "ready"; d.obj.visible = false; });
+  held = null; $("over").hidden = true; renderHud();
+}
+function renderHud() {
+  $("roundLbl").textContent = `Runda ${Math.min(game.round, ROUNDS)} din ${ROUNDS}`;
+  $("total").textContent = game.total;
+  $("roundScore").textContent = game.roundScore;
+  $("best").textContent = best;
+  [...$("darts").children].forEach((s, i) => s.classList.toggle("used", i < game.thrown));
+  $("throws").replaceChildren(...game.throws.map(t => { const s = document.createElement("span"); s.textContent = t; return s; }));
+}
+function flash(text, color) {
+  const el = $("hit"); el.textContent = text; el.style.color = color || "#fff";
+  el.classList.remove("show"); void el.offsetWidth; el.classList.add("show");
+}
+let statusTimer = 0;
+function say(html, holdMs) { $("status").innerHTML = html; statusTimer = holdMs ? performance.now() + holdMs : 0; }
+
+function grab(by, at) {
+  const d = darts.find(x => x.state === "ready");
+  if (!d || game.phase !== "play" || darts.some(x => x.state === "flying")) return;
+  d.state = "held"; d.obj.visible = true; held = { dart: d, by };
+  history.length = 0;
+  d.tip.copy(at);
+}
+
+const G = 9.8;
+function release(now, forcedSpeed) {
+  const d = held.dart; held = null;
+  let speed = 0;
+  const recent = history.filter(e => now - e.t < 320);
+  for (let i = 0; i < recent.length; i++)
+    for (let j = i + 1; j < recent.length; j++) {
+      const dt = (recent[j].t - recent[i].t) / 1000;
+      if (dt >= 0.05) { speed = Math.max(speed, recent[j].p.distanceTo(recent[i].p) / dt); break; }
+    }
+  if (forcedSpeed) speed = forcedSpeed;
+  if (speed < 1.6) {
+    d.state = "ready"; d.obj.visible = false;
+    say("Prea încet! Ochește, apoi <b>împinge repede mâna spre ecran</b> și deschide degetele.", 3500);
+    return;
+  }
+  // ținta: unde ocheai puțin înainte de aruncare (mișcarea aruncării strică ochirea)
+  const past = history.find(e => now - e.t <= 200) || history[history.length - 1];
+  const target = (past ? past.aim : aimSmooth).clone();
+  const g1 = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.045;
+  target.x += g1(); target.y += g1() + THREE.MathUtils.clamp((speed - 6) * 0.02, -0.18, 0.18);
+  const v = THREE.MathUtils.clamp(13 + speed * 0.4, 13, 20);
+  const T = d.tip.distanceTo(target) / v;
+  d.vel.subVectors(target, d.tip).divideScalar(T); d.vel.y += 0.5 * G * T;
+  d.state = "flying";
+  reticle.visible = false;
+}
+
+function land(s) {
+  game.thrown++; game.total += s.pts; game.roundScore += s.pts;
+  game.throws.push(s.short);
+  const big = s.pts >= 50 || s.short.startsWith("T");
+  flash(s.pts ? `${s.label}  +${s.pts}` : s.label, s.pts >= 50 ? "#ffc857" : big ? "#5ee6a8" : s.pts ? "#fff" : "#ff8a80");
+  if (big) cheer();
+  if (game.thrown >= 3) { game.phase = "collect"; game.collectAt = performance.now() + 2200; }
+  renderHud();
+}
+function nextRound() {
+  darts.forEach(d => { d.state = "ready"; d.obj.visible = false; });
+  game.round++; game.thrown = 0; game.roundScore = 0; game.throws = [];
+  if (game.round > ROUNDS) {
+    game.phase = "over";
+    const rec = game.total > best;
+    if (rec) { best = game.total; try { localStorage.setItem("darts-best", best); } catch {} cheer(); }
+    $("final").textContent = game.total;
+    $("finalMsg").textContent = rec ? "Record nou!" : `Recordul tău e ${best}. Media pe săgeată: ${(game.total / (ROUNDS * 3)).toFixed(1)}.`;
+    $("over").hidden = false;
+  } else game.phase = "play";
+  renderHud();
+}
+
+// ================= Camera + MediaPipe =================
+const video = $("video");
+let landmarker = null, lastVideoTime = -1;
+async function startCamera() {
+  const go = $("go"); initAudio();
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $("err").textContent = "Browserul blochează camera pentru că pagina e deschisă ca fișier (" + location.protocol +
+      "). Camera merge doar pe o adresă https:// sau pe localhost. Până atunci poți juca fără cameră.";
+    return;
+  }
+  go.disabled = true;
+  try {
+    go.textContent = "Pornesc camera…";
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" } });
+    await video.play();
+    video.classList.remove("off");
+    go.textContent = "Încarc modelul de mâini…";
+    const fileset = await FilesetResolver.forVisionTasks(WASM);
+    const opts = { baseOptions: { modelAssetPath: MODEL, delegate: "GPU" }, runningMode: "VIDEO", numHands: 2,
+      minHandDetectionConfidence: 0.6, minHandPresenceConfidence: 0.6, minTrackingConfidence: 0.5 };
+    try { landmarker = await HandLandmarker.createFromOptions(fileset, opts); }
+    catch { opts.baseOptions.delegate = "CPU"; landmarker = await HandLandmarker.createFromOptions(fileset, opts); }
+    $("start").hidden = true;
+    say("Arată-mi o mână și ciupește ca să iei o săgeată.");
+  } catch (e) {
+    go.disabled = false; go.textContent = "Încearcă din nou";
+    $("err").textContent = e.name === "NotAllowedError"
+      ? "Accesul la cameră a fost refuzat. Permite camera din setările site-ului (iconița din stânga adresei) sau joacă fără cameră."
+      : "Nu am putut porni camera: " + (e.message || e);
+    console.error(e);
+  }
+}
+$("go").onclick = startCamera;
+$("mouse").onclick = () => { initAudio(); $("start").hidden = true; say("Ochește cu mouse-ul sau cu degetul: <b>ține apăsat, mută, dă drumul</b> ca să arunci."); };
+$("newGame").onclick = newGame;
+$("again").onclick = newGame;
+
+// Video pe fundal: ascundem peretele și podeaua ca să se vadă camera în spatele tablei
+let bgOn = false;
+$("toggleVideo").onclick = e => {
+  if (!video.srcObject) { say("Pornește întâi camera ca să o pot pune pe fundal.", 3000); return; }
+  bgOn = !bgOn;
+  video.classList.toggle("bg", bgOn);
+  wall.visible = floor.visible = !bgOn;
+  scene.fog = bgOn ? null : fog;
+  e.target.textContent = bgOn ? "Video în colț" : "Video pe fundal";
+};
+$("flipHands").onclick = () => {
+  flipSides = !flipSides;
+  try { localStorage.setItem("darts-flip", flipSides ? "1" : "0"); } catch {}
+  say(flipSides ? "Am inversat mâinile." : "Mâinile sunt din nou pe setarea inițială.", 2500);
+};
+
+// ================= Mouse (rezervă) =================
+const mouse = { ndc: new THREE.Vector2() };
+const ray = new THREE.Raycaster();
+const MOUSE_OFFSET = new THREE.Vector3(0.18, -0.22, 0);
+function setMouse(e) { mouse.ndc.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); }
+function mousePoint(out) {
+  ray.setFromCamera(mouse.ndc, camera);
+  return out.copy(ray.ray.origin).addScaledVector(ray.ray.direction, 2.2).add(MOUSE_OFFSET);
+}
+function mouseAim(out) {
+  ray.setFromCamera(mouse.ndc, camera);
+  return out.copy(ray.ray.origin).addScaledVector(ray.ray.direction, (BOARD_C.z - ray.ray.origin.z) / ray.ray.direction.z);
+}
+canvas.addEventListener("pointermove", setMouse);
+canvas.addEventListener("pointerdown", e => {
+  initAudio(); setMouse(e);
+  if (!held) { grab("mouse", mousePoint(new THREE.Vector3())); mouseAim(aimSmooth); }
+});
+canvas.addEventListener("pointerup", () => { if (held && held.by === "mouse") release(performance.now(), 7); });
+
+// ================= Bucla =================
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+let lastT = performance.now();
+const _p = new THREE.Vector3(), _aim = new THREE.Vector3();
+function frame(now) {
+  const dt = Math.min((now - lastT) / 1000, 1 / 20); lastT = now;
+
+  // 1. mâini
+  if (landmarker && video.readyState >= 2 && video.currentTime !== lastVideoTime) {
+    lastVideoTime = video.currentTime;
+    processResults(landmarker.detectForVideo(video, now));
+  }
+  hands.forEach((h, i) => {
+    if (!h.seen) return;
+    drawHand(h, i);
+    if (h.pinch && !held) grab(i, h.pinchPt);
+    if (held && held.by === i && !h.pinch) release(now);
+  });
+  if (held && typeof held.by === "number" && !hands[held.by].seen) release(now);
+
+  // 2. săgeata din mână
+  if (held) {
+    const d = held.dart;
+    const mouseHeld = held.by === "mouse";
+    const grip = mouseHeld ? mousePoint(_p) : hands[held.by].pinchPt;
+    if (mouseHeld) mouseAim(_aim); else aimThrough(grip, _aim);
+    aimSmooth.lerp(_aim, mouseHeld ? 1 : 0.35);
+    d.tip.copy(grip).addScaledVector(_dir.subVectors(aimSmooth, grip).normalize(), 0.2);
+    placeDart(d, _dir);
+    history.push({ t: now, p: grip.clone(), aim: aimSmooth.clone() });
+    while (history.length && now - history[0].t > 600) history.shift();
+    reticle.visible = true;
+    reticle.position.set(aimSmooth.x, aimSmooth.y, BOARD_C.z + 0.02);
+    if (!statusTimer && !mouseHeld) say("<b>Ochește</b>, apoi împinge repede mâna spre ecran și deschide degetele.");
+  } else reticle.visible = false;
+
+  // 3. săgeți în zbor (mișcare exactă cu gravitație, nu depinde de FPS)
+  darts.forEach(d => {
+    if (d.state !== "flying") return;
+    const prevZ = d.tip.z;
+    d.tip.addScaledVector(d.vel, dt); d.tip.y -= 0.5 * G * dt * dt;
+    d.vel.y -= G * dt;
+    const onBoard = Math.hypot(d.tip.x - BOARD_C.x, d.tip.y - BOARD_C.y) <= R * 1.16;
+    const hitZ = onBoard ? BOARD_C.z : wall.position.z;
+    if (d.tip.z <= hitZ) {
+      const k = (prevZ - hitZ) / ((prevZ - d.tip.z) || 1);
+      d.tip.addScaledVector(d.vel, -dt * (1 - k)); d.tip.z = hitZ - 0.03;
+      placeDart(d, d.vel);
+      d.state = "stuck";
+      thunk(onBoard);
+      land(onBoard ? scoreAt(d.tip.x - BOARD_C.x, d.tip.y - BOARD_C.y) : { pts: 0, label: "Pe lângă", short: "0" });
+    } else if (d.tip.y < 0.02) {
+      d.tip.y = 0.02; d.state = "stuck"; placeDart(d, d.vel); thunk(false);
+      land({ pts: 0, label: "Pe jos…", short: "0" });
+    } else placeDart(d, d.vel);
+  });
+
+  // 4. fazele jocului
+  if (game.phase === "collect" && now > game.collectAt) nextRound();
+  if (statusTimer && now > statusTimer) statusTimer = 0;
+  if (!statusTimer) {
+    if (game.phase === "collect") say(`Runda asta: <b>${game.roundScore} puncte</b>. Strâng săgețile…`);
+    else if (landmarker && !held && game.phase === "play" && !darts.some(x => x.state === "flying"))
+      say(hands.some(h => h.seen) ? "<b>Ciupește</b> ca să iei o săgeată." : "Arată-mi o mână în fața camerei.");
+  }
+
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+renderHud();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
