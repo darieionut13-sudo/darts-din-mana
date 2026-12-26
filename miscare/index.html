@@ -23,6 +23,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 button:disabled{opacity:.6;cursor:wait}
 .big{font-size:22px;padding:14px 26px;background:var(--bobo);color:#fff;box-shadow:0 5px 0 #c85e1c}
 .big.blue{background:var(--blue);box-shadow:0 5px 0 #1d55b3}
+.big.coral{background:var(--coral);box-shadow:0 5px 0 #b83232}
 .big.grape{background:var(--grape);box-shadow:0 5px 0 #5b33b8}
 .ghost{background:transparent;box-shadow:none;text-decoration:underline;color:var(--muted);font-weight:600}
 .screen{position:fixed;inset:0;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) max(5vw,16px) 28px}
@@ -555,6 +556,97 @@ function drawGem(ctx, x, y, r, t, col) {
   ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-r, -r * .3); ctx.lineTo(-r * .5, -r * .8); ctx.lineTo(r * .5, -r * .8); ctx.lineTo(r, -r * .3); ctx.lineTo(0, r); ctx.closePath(); ctx.fill();
   ctx.shadowBlur = 0; ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.moveTo(-r * .5, -r * .8); ctx.lineTo(0, -r * .3); ctx.lineTo(-r, -r * .3); ctx.fill();
   ctx.beginPath(); ctx.moveTo(r * .5, -r * .8); ctx.lineTo(0, -r * .3); ctx.lineTo(0, r); ctx.lineTo(r, -r * .3); ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fill();
+  ctx.restore();
+}
+function drawBasketball(ctx, x, y, r, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); glow(ctx, "rgba(0,0,0,.3)", 10);
+  const g = ctx.createRadialGradient(-r * .3, -r * .3, r * .1, 0, 0, r); g.addColorStop(0, "#ffb36b"); g.addColorStop(1, "#d9601a");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#3a1d0a"; ctx.lineWidth = Math.max(1.5, r * .07);
+  ctx.beginPath(); ctx.moveTo(-r, 0); ctx.lineTo(r, 0); ctx.moveTo(0, -r); ctx.lineTo(0, r); ctx.stroke();
+  ctx.beginPath(); ctx.arc(-r * 1.25, 0, r * .9, -.8, .8); ctx.stroke(); ctx.beginPath(); ctx.arc(r * 1.25, 0, r * .9, Math.PI - .8, Math.PI + .8); ctx.stroke();
+  ctx.restore();
+}
+function drawHoop(ctx, x, y, r, swish) {
+  ctx.save(); ctx.translate(x, y);
+  glow(ctx, "rgba(0,0,0,.3)", 12);
+  ctx.fillStyle = "#fff"; roundRect(ctx, -r * 1.6, -r * 2.1, r * 3.2, r * 2.1, 8); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#ff5b5b"; ctx.lineWidth = 4; ctx.strokeRect(-r * .6, -r * 1.3, r * 1.2, r * .9);
+  const sw = swish ? Math.sin(swish / 40) * 4 : 0;
+  ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 2;
+  for (let i = 0; i <= 6; i++) { const xx = -r + i * r / 3; ctx.beginPath(); ctx.moveTo(xx, 0); ctx.lineTo(xx * .6 + sw, r * 1.1); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(-r * .85, r * .5); ctx.lineTo(r * .85, r * .5); ctx.moveTo(-r * .7, r * .9); ctx.lineTo(r * .7, r * .9); ctx.stroke();
+  ctx.strokeStyle = "#ff6a1a"; ctx.lineWidth = Math.max(4, r * .14); ctx.beginPath(); ctx.ellipse(0, 0, r, r * .22, 0, 0, 7); ctx.stroke();
+  ctx.restore();
+}
+function drawPool(ctx, c, prog, splashT) {
+  const h = 56, y = c.H - 76 - h - 8, x0 = 130, x1 = c.W - 40;
+  ctx.save();
+  const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, "#58b8ff"); g.addColorStop(1, "#1d7ee0");
+  ctx.fillStyle = g; roundRect(ctx, x0, y, x1 - x0, h, 16); ctx.fill();
+  ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 3;
+  for (let i = 0; i < 6; i++) { const xx = x0 + ((c.now / 15 + i * 140) % (x1 - x0)); ctx.beginPath(); ctx.arc(xx, y + h * .5, 14, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke(); }
+  ctx.fillStyle = "#ff5b5b"; ctx.fillRect(x1 - 14, y - 26, 4, h + 26); ctx.beginPath(); ctx.moveTo(x1 - 10, y - 26); ctx.lineTo(x1 + 20, y - 16); ctx.lineTo(x1 - 10, y - 6); ctx.fill();
+  const sx = x0 + 40 + (x1 - x0 - 90) * prog, sy = y + h / 2, arm = Math.sin(c.now / 160);
+  ctx.strokeStyle = "#ffd2b0"; ctx.lineWidth = 8; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - 22 + arm * 20, sy - 22 * Math.abs(Math.cos(c.now / 160)) - 4); ctx.stroke();
+  ctx.fillStyle = "#ff8a3d"; ctx.beginPath(); ctx.arc(sx + 18, sy - 4, 13, 0, 7); ctx.fill();
+  ctx.fillStyle = "#1d2a44"; ctx.beginPath(); ctx.arc(sx + 24, sy - 7, 4, 0, 7); ctx.fill();
+  const age = c.now - (splashT || -1e9);
+  if (age < 400) { ctx.fillStyle = "#fff"; ctx.globalAlpha = 1 - age / 400; for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(sx - 10 + Math.cos(i) * age / 12, sy - 10 - Math.abs(Math.sin(i)) * age / 10, 4, 0, 7); ctx.fill(); } }
+  ctx.restore();
+}
+function drawGate(ctx, x, y, h, col, passed) {
+  ctx.save(); ctx.translate(x, y);
+  for (const s of [-1, 1]) {
+    ctx.strokeStyle = "#1d2a44"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(s * h * .35, 0); ctx.lineTo(s * h * .35, -h); ctx.stroke();
+  }
+  if (passed) glow(ctx, "#ffc93c", 24);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-h * .35, -h); ctx.lineTo(h * .35, -h); ctx.lineTo(h * .35, -h * .55); ctx.lineTo(-h * .35, -h * .55); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = "#fff"; ctx.font = `800 ${h * .25}px "Baloo 2",sans-serif`; ctx.textAlign = "center"; ctx.fillText("➜", 0, -h * .68);
+  ctx.restore();
+}
+function drawRacket(ctx, x, y, r, ang) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  ctx.strokeStyle = "#1d2a44"; ctx.lineWidth = r * .18; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r * 1.1); ctx.stroke();
+  ctx.translate(0, -r * 1.9);
+  ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.ellipse(0, 0, r * .65, r * .85, 0, 0, 7); ctx.fill();
+  ctx.save(); ctx.clip(); ctx.strokeStyle = "rgba(255,255,255,.9)"; ctx.lineWidth = 1.5;
+  for (let i = -4; i <= 4; i++) { ctx.beginPath(); ctx.moveTo(i * r * .15, -r); ctx.lineTo(i * r * .15, r); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-r, i * r * .18); ctx.lineTo(r, i * r * .18); ctx.stroke(); }
+  ctx.restore();
+  ctx.strokeStyle = "#ff5b5b"; ctx.lineWidth = r * .14; ctx.beginPath(); ctx.ellipse(0, 0, r * .65, r * .85, 0, 0, 7); ctx.stroke();
+  ctx.restore();
+}
+function drawTennisBall(ctx, x, y, r) {
+  ctx.save(); glow(ctx, "rgba(0,0,0,.3)", 10);
+  ctx.fillStyle = "#d8f23a"; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = Math.max(1.5, r * .12);
+  ctx.beginPath(); ctx.arc(x - r * 1.1, y, r * .8, -.9, .9); ctx.stroke(); ctx.beginPath(); ctx.arc(x + r * 1.1, y, r * .8, Math.PI - .9, Math.PI + .9); ctx.stroke();
+  ctx.restore();
+}
+function drawBoard(ctx, x, y, w, h, age) {
+  ctx.save(); ctx.translate(x, y);
+  const broke = age >= 0 && age < 900, k = broke ? age / 900 : 0;
+  for (const s of broke ? [-1, 1] : [0]) {
+    ctx.save();
+    if (broke) { ctx.translate(s * k * 80, k * k * 160); ctx.rotate(s * k * 1.2); ctx.globalAlpha = 1 - k; }
+    const ww = broke ? w / 2 : w, xx = broke ? (s < 0 ? -w / 2 : 0) : -w / 2;
+    glow(ctx, "rgba(0,0,0,.3)", 10);
+    ctx.fillStyle = "#e8c08a"; ctx.fillRect(xx, -h / 2, ww, h); ctx.shadowBlur = 0;
+    ctx.strokeStyle = "#b8874f"; ctx.lineWidth = 2;
+    for (let i = 1; i < 4; i++) { ctx.beginPath(); ctx.moveTo(xx + 4, -h / 2 + i * h / 4); ctx.lineTo(xx + ww - 4, -h / 2 + i * h / 4 + (i % 2 ? 3 : -3)); ctx.stroke(); }
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function drawVolleyball(ctx, x, y, r, rot) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(rot); glow(ctx, "rgba(0,0,0,.3)", 10);
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = "#ffc93c"; ctx.beginPath(); ctx.arc(-r * .9, -r * .9, r * 1.1, 0, 7); ctx.fill();
+  ctx.fillStyle = "#2f7cf6"; ctx.beginPath(); ctx.arc(r * 1.1, r * .2, r * .95, 0, 7); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = "#1d2a44"; ctx.lineWidth = Math.max(1.5, r * .06); ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke();
   ctx.restore();
 }
 function drawSun(ctx, x, y, r, t, pulse) {
@@ -1202,6 +1294,190 @@ const EX = {
     },
   },
 
+  // ===== Seria „Campionii sportului” =====
+  baschet: {
+    name: "Baschet", color: "#ff8a3d", bg: "#ffe8d6",
+    short: "Ține mingea la piept, apoi aruncă-o sus, cu ambele mâini, la coș.",
+    how: "Baschet! Ține mingea cu ambele mâini la piept, apoi aruncă-o sus spre coș.",
+    benefit: "umeri, brațe, picioare, coordonare",
+    fig: { h: [50, 26], n: [50, 38], hip: [50, 70], le: [42, 24], lh: [48, 10], re: [58, 24], rh: [52, 10], lk: [44, 90], lf: [42, 112], rk: [56, 90], rf: [58, 112] },
+    figExtra: `<circle cx="50" cy="6" r="6" fill="#ff8a3d"/><ellipse cx="78" cy="14" rx="10" ry="3" fill="none" stroke="#ff6a1a" stroke-width="2.5"/>`,
+    target: c => c.reps,
+    update(b, st, c) {
+      if (Math.min(b.lw.v, b.rw.v) < VIS) { c.hint("Să-ți văd bine mâinile."); return; }
+      const L = leftDirOf(b);
+      st.r = .26 * b.sw;
+      st.hoop = { x: b.sh.x - L * .9 * b.sw, y: Math.max(b.nose.y - .95 * b.torso, .04 * c.VH + st.r * 4) };
+      const hands = { x: (b.lw.x + b.rw.x) / 2, y: (b.lw.y + b.rw.y) / 2 };
+      const chest = [b.lw, b.rw].every(w => w.y > b.sh.y - .25 * b.torso && w.y < b.hp.y) && Math.abs(b.lw.x - b.rw.x) < (c.easy ? 1.5 : 1.0) * b.sw;
+      const up = b.lw.y < b.nose.y - .2 * b.torso && b.rw.y < b.nose.y - .2 * b.torso;
+      st.hands = hands; st.chest = chest;
+      if (chest) st.ready = true;
+      if (st.ready && up) { st.ready = false; st.shot = { t: c.now, x: hands.x, y: hands.y }; c.sfx("whoosh"); setTimeout(() => c.sfx("bell"), 600); c.rep(st.hoop); return; }
+      c.hint(st.ready ? "Aruncă mingea sus, la coș!" : "Ține mingea cu ambele mâini la piept.");
+    },
+    draw(ctx, b, st, c) {
+      if (!st.hoop) return;
+      const H = c.toScreen(st.hoop), r = st.r * c.scale, age = st.shot ? c.now - st.shot.t : 1e9;
+      drawHoop(ctx, H.x, H.y, r * 1.6, age < 900 ? age : 0);
+      if (age < 700) {
+        const k = age / 700, A = c.toScreen(st.shot), x = A.x + (H.x - A.x) * k, y = A.y + (H.y - r - A.y) * k - Math.sin(k * Math.PI) * c.H * .18;
+        drawBasketball(ctx, x, y, r, k * 8);
+      } else if (age < 1100) drawBasketball(ctx, H.x, H.y + r * 1.5 + (age - 700) / 400 * r * 3, r, 0);
+      else if (st.hands) { const s = c.toScreen(st.hands); drawBasketball(ctx, s.x, s.y - r * .6, r, 0); }
+      if (age < 1200) drawBanner(ctx, c, "Coș!", "#ff8a3d");
+    },
+  },
+  inot: {
+    name: "Înotătorul", color: "#2f7cf6", bg: "#dbeeff",
+    short: "Brațele pe rând peste cap, ca la înot, ca să ajungi la steag.",
+    how: "Înotătorul! Rotește brațele pe rând peste cap, ca la craul, ca să ajungi la steag.",
+    benefit: "umeri, spate, inimă",
+    fig: { h: [50, 24], n: [50, 36], hip: [50, 68], le: [42, 22], lh: [40, 6], re: [62, 46], rh: [66, 62], lk: [44, 90], lf: [42, 112], rk: [56, 90], rf: [58, 112] },
+    figExtra: `<path d="M4 112q8-6 16 0t16 0t16 0t16 0t16 0t16 0" stroke="#2f7cf6" stroke-width="3" fill="none"/>`,
+    target: c => c.reps * 2,
+    update(b, st, c) {
+      if (Math.min(b.lw.v, b.rw.v) < VIS) { c.hint("Să-ți văd bine mâinile."); return; }
+      for (const [k, o] of [["lw", "rw"], ["rw", "lw"]]) {
+        if (k === st.last) continue;
+        if (b[k].y < b.nose.y - .1 * b.torso && b[o].y > b.sh.y) { st.last = k; st.splash = c.now; c.sfx("whoosh"); c.rep(b[k]); return; }
+      }
+      c.hint(st.last ? `Acum brațul ${st.last === "lw" ? "drept" : "stâng"} peste cap!` : "Un braț sus peste cap, celălalt jos. Pe rând!");
+    },
+    draw(ctx, b, st, c) { drawPool(ctx, c, Math.min(1, c.count / Math.max(1, c.target)), st.splash); },
+  },
+  schi: {
+    name: "Schiorul", color: "#8b5cf6", bg: "#ece3ff",
+    short: "Stai ghemuit, cu genunchii îndoiți, și treci prin porți, o dată stânga, o dată dreapta.",
+    how: "Schiorul! Îndoaie genunchii ca un schior și mută-te într-o parte și în alta ca să treci prin porți.",
+    benefit: "coapse, fesieri, echilibru",
+    fig: { h: [44, 34], n: [46, 46], hip: [50, 74], le: [36, 56], lh: [30, 70], re: [58, 56], rh: [66, 70], lk: [38, 90], lf: [42, 112], rk: [60, 90], rf: [62, 112] },
+    figExtra: `<rect x="84" y="62" width="3" height="30" fill="#1d2a44"/><rect x="84" y="62" width="14" height="10" fill="#ff5b5b"/>`,
+    target: c => c.reps * 2,
+    update(b, st, c) {
+      const ks = [];
+      if (Math.min(b.lh.v, b.lk.v, b.la.v) > VIS) ks.push(angle(b.lh, b.lk, b.la));
+      if (Math.min(b.rh.v, b.rk.v, b.ra.v) > VIS) ks.push(angle(b.rh, b.rk, b.ra));
+      if (!ks.length) { c.hint("Fă un pas înapoi, să-ți văd genunchii și picioarele."); return; }
+      const a = ks.reduce((s, x) => s + x, 0) / ks.length;
+      st.a = st.a == null ? a : st.a * .6 + a * .4;
+      if (st.c0 == null) st.c0 = b.hp.x;
+      const off = (b.hp.x - st.c0) / b.sw;
+      if (Math.abs(off) < .15) st.c0 = st.c0 * .95 + b.hp.x * .05;
+      st.side = st.side || 1;
+      const tuck = st.a < (c.easy ? 165 : 155);
+      st.fy = Math.max(b.la.y, b.ra.y); st.sw = b.sw;
+      st.gate = { x: st.c0 + st.side * 1.0 * b.sw, y: st.fy };
+      if (st.back) { if (Math.abs(off) < .15) st.back = false; else { c.hint("Revino la mijloc, tot ghemuit."); return; } }
+      if (tuck && off * st.side > (c.easy ? .25 : .35)) { st.passT = c.now; st.passX = st.gate.x; st.side = -st.side; st.back = true; c.sfx("whoosh"); c.rep(st.gate); return; }
+      c.hint(!tuck ? "Îndoaie genunchii, ca un schior!" : "Mută-te spre poartă!");
+    },
+    draw(ctx, b, st, c) {
+      if (!st.gate) return;
+      ctx.save(); ctx.fillStyle = "rgba(255,255,255,.85)";
+      for (let i = 0; i < 40; i++) { const x = (i * 97 + c.now / 30 * (1 + i % 3)) % c.W, y = (i * 53 + c.now / 6 * (1 + i % 2)) % c.H; ctx.beginPath(); ctx.arc(x, y, 2 + i % 3, 0, 7); ctx.fill(); }
+      ctx.restore();
+      if (!st.back) { const s = c.toScreen(st.gate); drawGate(ctx, s.x, s.y, st.sw * c.scale * 1.6, st.side > 0 ? "#ff5b5b" : "#2f7cf6", false); }
+      if (c.now - (st.passT || 0) < 500) drawBanner(ctx, c, "Poartă!", "#8b5cf6");
+    },
+  },
+  tenis: {
+    name: "Tenisul", color: "#20b26b", bg: "#e6f9d0",
+    short: "Mingea vine spre tine: lovește-o repede cu racheta, când ajunge lângă mână.",
+    how: "Tenisul! Când mingea ajunge lângă tine, lovește-o repede cu mâna, ca pe o rachetă.",
+    benefit: "umeri, brațe, trunchi, reacție",
+    fig: { h: [44, 22], n: [46, 34], hip: [50, 66], le: [34, 46], lh: [30, 60], re: [62, 40], rh: [80, 36], lk: [42, 88], lf: [36, 110], rk: [58, 88], rf: [64, 110] },
+    figExtra: `<ellipse cx="88" cy="26" rx="6" ry="8" fill="none" stroke="#ff5b5b" stroke-width="2.5"/><circle cx="94" cy="44" r="3.5" fill="#d8f23a"/>`,
+    target: c => c.reps + 3,
+    update(b, st, c) {
+      if (Math.min(b.lw.v, b.rw.v) < VIS) { c.hint("Să-ți văd bine mâinile."); return; }
+      const spd = speedOf(st, b, ["lw", "rw"], c.dt);
+      st.sw = b.sw;
+      if (!st.ball && c.now > (st.next || 0)) {
+        const side = Math.random() < .5 ? -1 : 1, L = leftDirOf(b);
+        st.ball = { side, t0: c.now, dur: c.easy ? 2100 : 1600, tx: b.sh.x + side * L * 1.25 * b.sw, ty: b.sh.y + .35 * b.torso, sx: b.sh.x, sy: b.nose.y - .6 * b.torso };
+      }
+      if (!st.ball) return;
+      const B = st.ball, k = (c.now - B.t0) / B.dur; B.k = k;
+      B.x = B.sx + (B.tx - B.sx) * Math.min(k, 1.3); B.y = B.sy + (B.ty - B.sy) * Math.min(k, 1.3);
+      if (B.hit) { if (c.now - B.hit > 700) { st.ball = null; st.next = c.now + 500; } return; }
+      const near = ["lw", "rw"].find(w => b[w].v > .4 && Math.hypot(b[w].x - B.x, b[w].y - B.y) < (c.easy ? .95 : .7) * b.sw);
+      st.hand = near || st.hand;
+      if (k > .7 && near && spd[near] > (c.easy ? 1.0 : 1.8)) { B.hit = c.now; B.hx = B.x; B.hy = B.y; c.sfx("punch"); c.rep({ x: B.x, y: B.y }); return; }
+      if (k > 1.35) { st.ball = null; st.next = c.now + 700; c.miss("Ups! Lovește mai repede când vine mingea."); return; }
+      c.hint(k < .7 ? `Vine mingea în ${B.side > 0 ? "stânga" : "dreapta"} ta… pregătește racheta!` : "Lovește acum!");
+    },
+    draw(ctx, b, st, c) {
+      const B = st.ball, rr = (st.sw || 40) * c.scale;
+      const hk = st.hand || "rw";
+      if (b[hk].v > .4) { const h = c.toScreen(b[hk]), e = c.toScreen(hk === "rw" ? b.re : b.le); drawRacket(ctx, h.x, h.y, rr * .35, Math.atan2(h.y - e.y, h.x - e.x) + Math.PI / 2); }
+      if (!B) return;
+      if (B.hit) { const t = (c.now - B.hit) / 700, s = c.toScreen({ x: B.hx, y: B.hy }); drawTennisBall(ctx, s.x + (c.W / 2 - s.x) * t, s.y - t * c.H * .4, rr * .16 * (1 - t * .7)); drawBanner(ctx, c, "Ace!", "#20b26b"); return; }
+      const s = c.toScreen(B), sc = .35 + .65 * Math.min(B.k, 1);
+      drawTennisBall(ctx, s.x, s.y, rr * .16 * sc);
+      if (B.k > .6 && B.k < 1.2) { ctx.save(); ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(s.x, s.y, rr * .5, 0, 7); ctx.stroke(); ctx.restore(); }
+    },
+  },
+  karate: {
+    name: "Karate", color: "#ff5b5b", bg: "#ffe0e0",
+    short: "Lovitură de picior în față: sparge scândura! Pe rând, cu fiecare picior.",
+    how: "Karate! Ridică genunchiul și dă o lovitură cu piciorul în față, ca să spargi scândura.",
+    benefit: "coapse, abdomen, echilibru",
+    fig: { h: [46, 22], n: [46, 34], hip: [48, 64], le: [36, 46], lh: [40, 34], re: [58, 46], rh: [54, 34], lk: [44, 88], lf: [44, 110], rk: [62, 70], rf: [80, 64] },
+    figExtra: `<rect x="84" y="52" width="6" height="22" fill="#e8c08a"/>`,
+    target: c => c.reps * 2,
+    update(b, st, c) {
+      if (Math.min(b.la.v, b.ra.v, b.lh.v, b.rh.v) < VIS) { c.hint("Fă un pas înapoi, să-ți văd picioarele."); return; }
+      st.foot = st.foot || "la";
+      const hip = st.foot === "la" ? b.lh : b.rh, a = b[st.foot];
+      st.board = { x: hip.x, y: hip.y + .3 * b.leg }; st.w = .9 * b.sw; st.h = .28 * b.sw;
+      if (a.y < hip.y + (c.easy ? .45 : .35) * b.leg) { st.brk = { ...st.board, t: c.now }; st.foot = st.foot === "la" ? "ra" : "la"; c.sfx("punch"); c.rep(st.brk); return; }
+      c.hint(`Lovește scândura cu piciorul ${st.foot === "la" ? "stâng" : "drept"}!`);
+    },
+    draw(ctx, b, st, c) {
+      if (!st.board) return;
+      const age = st.brk ? c.now - st.brk.t : 1e9;
+      if (age < 900) { const s = c.toScreen(st.brk); drawBoard(ctx, s.x, s.y, st.w * c.scale, st.h * c.scale, age); drawBanner(ctx, c, "HAI-YA!", "#ff5b5b"); }
+      else { const s = c.toScreen(st.board); drawBoard(ctx, s.x, s.y, st.w * c.scale, st.h * c.scale, -1); }
+    },
+  },
+  volei: {
+    name: "Voleiul", color: "#e0a400", bg: "#fff3c4",
+    short: "Mingea cade de sus: du-te sub ea și trimite-o înapoi sus cu ambele mâini.",
+    how: "Voleiul! Când cade mingea, du-te sub ea și împinge-o înapoi sus cu ambele mâini deasupra capului.",
+    benefit: "umeri, brațe, picioare, reacție",
+    fig: { h: [50, 30], n: [50, 42], hip: [50, 72], le: [42, 26], lh: [46, 14], re: [58, 26], rh: [54, 14], lk: [44, 92], lf: [42, 112], rk: [56, 92], rf: [58, 112] },
+    figExtra: `<circle cx="50" cy="6" r="6" fill="#fff" stroke="#2f7cf6" stroke-width="2"/>`,
+    target: c => c.reps + 3,
+    update(b, st, c) {
+      if (Math.min(b.lw.v, b.rw.v) < VIS) { c.hint("Să-ți văd bine mâinile."); return; }
+      const g = (c.easy ? .7 : 1.0) * c.VH, r = .3 * b.sw; st.r = r;
+      const yc = Math.max(b.nose.y - .55 * b.torso, .12 * c.VH);
+      if (!st.ball && c.now > (st.next || 0)) st.ball = { x: clamp(b.sh.x + rnd(-1.2, 1.2) * b.sw, .1 * c.VW, .9 * c.VW), y: -r, vx: 0, vy: 0, rot: 0 };
+      if (!st.ball) { c.hint("Pregătește-te, vine mingea!"); return; }
+      const B = st.ball;
+      B.vy += g * c.dt; B.x += B.vx * c.dt; B.y += B.vy * c.dt; B.rot += c.dt * 4;
+      B.x = clamp(B.x, r, c.VW - r);
+      const both = b.lw.y < b.nose.y && b.rw.y < b.nose.y, mid = { x: (b.lw.x + b.rw.x) / 2, y: (b.lw.y + b.rw.y) / 2 };
+      if (B.vy > 0 && both && Math.abs(mid.x - B.x) < (c.easy ? 1.1 : .8) * b.sw && B.y > mid.y - 1.2 * b.sw && B.y < mid.y + .6 * b.sw) {
+        const h = Math.max(B.y - .06 * c.VH, .1 * c.VH); B.vy = -Math.sqrt(2 * g * h); const T = 2 * -B.vy / g;
+        B.vx = (clamp(b.sh.x + rnd(-1.2, 1.2) * b.sw, .1 * c.VW, .9 * c.VW) - B.x) / T;
+        st.bump = c.now; c.sfx("kick"); c.rep({ x: B.x, y: B.y }); return;
+      }
+      if (B.y > b.hp.y) { st.ball = null; st.next = c.now + 800; c.miss("A căzut! Du-te sub minge, cu mâinile sus."); return; }
+      st.yc = yc;
+      c.hint(both ? "Du-te sub minge!" : "Mâinile sus, deasupra capului!");
+    },
+    draw(ctx, b, st, c) {
+      const B = st.ball; if (!B) return;
+      const s = c.toScreen(B), r = st.r * c.scale;
+      const gnd = c.toScreen({ x: B.x, y: Math.max(b.la.y, b.ra.y) });
+      ctx.save(); ctx.fillStyle = "rgba(29,42,68,.25)"; ctx.beginPath(); ctx.ellipse(gnd.x, gnd.y, r * 1.2, r * .35, 0, 0, 7); ctx.fill(); ctx.restore();
+      drawVolleyball(ctx, s.x, s.y, r, B.rot);
+      if (c.now - (st.bump || 0) < 450) drawBanner(ctx, c, "Sus!", "#e0a400");
+    },
+  },
+
   // ===== Seria „Spate drept” (scolioză toraco-lombară) =====
   statuia: {
     name: "Statuia dreaptă", color: "#2f7cf6", bg: "#dbe8ff", hold: true,
@@ -1266,6 +1542,7 @@ const EX = {
   },
   pasarea: {
     name: "Pasărea și câinele", color: "#16a05e", bg: "#d6f5e5", hold: true,
+    floor: true,
     setup: "Pune telefonul jos, într-o parte, ca să te vadă din profil. Mergi în patru labe pe saltea.",
     short: "În patru labe: întinzi un braț în față și piciorul opus în spate.",
     how: "Pasărea și câinele! Din patru labe, întinde un braț în față și piciorul opus în spate, cu spatele drept.",
@@ -1286,6 +1563,7 @@ const EX = {
   },
   podul: {
     name: "Podul", color: "#e0a400", bg: "#fff3c4", hold: true,
+    floor: true,
     setup: "Pune telefonul jos, într-o parte, ca să te vadă din profil. Întinde-te pe spate pe saltea, cu genunchii îndoiți.",
     short: "Culcat pe spate, ridici bazinul până faci un pod drept.",
     how: "Podul! Culcat pe spate, cu genunchii îndoiți, ridică bazinul până umerii, șoldurile și genunchii fac o linie.",
@@ -1344,6 +1622,7 @@ const EX = {
 const SERIES = {
   zilnic: { name: "Mișcare zilnică", desc: "Jocuri de mișcare pentru tot corpul și exerciții de la ora de sport: spargi baloane, lovești ținte, sari coarda, șutezi mingea, bați toba, sari peste pârâu și te ferești de bulgări.", ids: ["stele", "box", "broscuta", "coarda", "copacul", "fotbal", "gradinar", "toba", "moara", "parau", "eschiva", "steluta"], btn: "" },
   forta: { name: "Mușchi puternici", desc: "Șase jocuri pentru mușchii pe care celelalte îi lucrează mai puțin: gambe, abdomen, umeri, spate, fesieri și coapse.", ids: ["girafa", "palma", "halter", "avion", "gong", "patinator"], btn: "grape" },
+  sport: { name: "Campionii sportului", desc: "Șase jocuri inspirate din sporturi: baschet, înot, schi, tenis, karate și volei.", ids: ["baschet", "inot", "schi", "tenis", "karate", "volei"], btn: "coral" },
   spate: { name: "Spate drept", desc: "Exerciții de postură și de întărire a spatelui, gândite pentru copiii cu scolioză toraco-lombară. Bobo arată pe o nivelă cât de drepți sunt umerii și bazinul.", warn: "Doar cu acordul kinetoterapeutului.", ids: ["statuia", "racheta", "fluturele", "pasarea", "podul", "corectia"], btn: "blue" },
 };
 Object.values(SERIES).forEach(s => s.ids.forEach(id => { if (cfg.on[id] === undefined) cfg.on[id] = true; }));
@@ -1655,9 +1934,10 @@ function setPhase(p) {
     $("cnt").textContent = 0; $("cntOf").textContent = ex.hold ? `din ${target} ținute` : "din " + target;
     $("counter").style.setProperty("--p", 0); $("counter").style.setProperty("--c", ex.color);
     $("hud").hidden = false; $("coach").hidden = false; setHint(ex.short); renderDots();
-    const setup = ex.setup ? `<p style="margin-top:8px;color:#1d2a44"><b>${ex.setup}</b></p><p style="margin-top:12px"><button class="big" id="ready">Sunt gata!</button></p>` : "";
+    const setup = ex.setup ? `<p style="margin-top:8px;color:#1d2a44"><b>${ex.setup}</b></p><p style="margin-top:10px">Pornim singuri în <b id="prepN"></b> secunde.</p>` : "";
     msg(`<h2>${ex.name}</h2><svg viewBox="0 0 100 120" style="width:120px;height:144px;background:${ex.bg};border-radius:20px;margin:8px auto;display:block">${exIcon(plan[idx])}</svg><p>${ex.short}</p>${ex.hold ? `<p style="margin-top:6px">Ții poziția <b>${holdSec()} secunde</b>, de <b>${target}</b> ori.</p>` : ""}${setup}`);
-    if (ex.setup) { st.waitReady = true; $("ready").onclick = () => { st.waitReady = false; phaseAt = performance.now() - 3500; }; }
+    st.prep = ex.setup ? (ex.floor ? 15000 : 6000) : 0;
+    if (ex.setup) $("prepN").textContent = Math.ceil((3500 + st.prep) / 1000);
     speak(ex.setup ? ex.how + " " + ex.setup : ex.how);
   }
   if (p === "go") { msg(""); coachSay(["Hai că poți!", "Sunt aici cu tine!", "Începem!"][(Math.random() * 3) | 0]); }
@@ -1782,9 +2062,11 @@ function loop(now) {
     handlePose(r.landmarks && r.landmarks[0] ? r.landmarks[0] : null, now);
   }
   const t = now - phaseAt;
-  if (phase === "intro" && !st.waitReady) {
-    if (t > 3500) { const n = 3 - Math.floor((t - 3500) / 1000); if (n > 0 && $("msgBody").dataset.n != n) { $("msgBody").dataset.n = n; msg(`<div class="count3">${n}</div>`); tone([520], .1); } }
-    if (t > 6500) { $("msgBody").dataset.n = ""; tone([880], .2); setPhase("go"); }
+  if (phase === "intro") {
+    const T0 = 3500 + (st.prep || 0), pn = $("prepN");
+    if (pn && t < T0) { const v = String(Math.ceil((T0 - t) / 1000) + 3); if (pn.textContent !== v) pn.textContent = v; }
+    if (t > T0) { const n = 3 - Math.floor((t - T0) / 1000); if (n > 0 && $("msgBody").dataset.n != n) { $("msgBody").dataset.n = n; msg(`<div class="count3">${n}</div>`); tone([520], .1); } }
+    if (t > T0 + 3000) { $("msgBody").dataset.n = ""; tone([880], .2); setPhase("go"); }
   } else if (phase === "done" && t > 1800) { if (idx < plan.length - 1) setPhase("rest"); else nextExercise(); }
   else if (phase === "rest" && t > 12000) nextExercise();
 

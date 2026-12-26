@@ -22,3 +22,5 @@ Antrenament de mișcare pentru copii: camera urmărește tot corpul (MediaPipe P
 A doua serie, **Spate drept**, conține exerciții de postură și întărire folosite des la scolioza toraco-lombară juvenilă: Statuia dreaptă, Racheta, Fluturele, Pasărea și câinele, Podul și Corecția mea. Bobo verifică pe nivele dacă umerii, bazinul și trunchiul sunt drepte și cronometrează cât ține copilul poziția. Corecția mea apare abia după ce părintele setează partea indicată de kinetoterapeut. Recompensele sunt 3D, făcute cu Three.js: un trofeu cu artificii la final.
 
 A treia serie, **Mușchi puternici**, lucrează grupele de mușchi mai puțin folosite în celelalte: Girafa (gambe), Genunchi și palmă (abdomen), Halterofilul (umeri și triceps), Avionul (umeri și spate), Gongul (fesieri și exteriorul coapselor) și Patinatorul (fandări laterale).
+
+A patra serie, **Campionii sportului**, are jocuri inspirate din sporturi: Baschet, Înotătorul, Schiorul, Tenisul, Karate și Voleiul.
