@@ -18,3 +18,5 @@ Camera merge doar pe o adresă `https://` (de exemplu GitHub Pages) sau pe `loca
 ## Mișcare cu Bobo (`miscare/`)
 
 Antrenament de mișcare pentru copii: camera urmărește tot corpul (MediaPipe Pose Landmarker) și numără repetările la 5 exerciții (Prinde stelele, Broscuța, Copacul, Morișca, Steluța). Are setări și jurnal pentru părinți. Nu înlocuiește kinetoterapeutul.
+
+A doua serie, **Spate drept**, conține exerciții de postură și întărire folosite des la scolioza toraco-lombară juvenilă: Statuia dreaptă, Racheta, Fluturele, Pasărea și câinele, Podul și Corecția mea. Bobo verifică pe nivele dacă umerii, bazinul și trunchiul sunt drepte și cronometrează cât ține copilul poziția. Corecția mea apare abia după ce părintele setează partea indicată de kinetoterapeut. Recompensele sunt 3D, făcute cu Three.js: o medalie după fiecare exercițiu și un trofeu cu artificii la final.
