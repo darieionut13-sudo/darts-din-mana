@@ -70,6 +70,36 @@ import { FilesetResolver, HandLandmarker } from "@mediapipe/tasks-vision";
 const WASM = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm";
 const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
+// ---- Camera: pornire, mesaje clare și eliberare când pagina nu e vizibilă ----
+const CAM = { video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } } };
+function camMsg(e) {
+  const n = e && e.name;
+  if (n === "NotAllowedError" || n === "SecurityError") return "Camera e blocată pentru acest site. Apasă pe iconița din stânga adresei, la Permisiuni pune Camera pe Permite, apoi reîncarcă pagina.";
+  if (n === "NotReadableError" || n === "AbortError" || n === "TrackStartError") return "Camera e folosită de altă pagină sau aplicație (de exemplu alt joc deschis în alt tab). Închide celelalte taburi sau aplicații cu camera și apasă din nou.";
+  if (n === "NotFoundError" || n === "OverconstrainedError") return "Nu am găsit o cameră potrivită pe acest dispozitiv.";
+  return "Nu am putut porni camera: " + ((e && e.message) || e);
+}
+async function openCam(errEl) {
+  const slow = setTimeout(() => { if (errEl) errEl.textContent = "Aștept camera… Dacă browserul îți cere permisiunea (sus sau jos pe ecran), apasă Permite. Dacă nu apare nimic, închide celelalte taburi care folosesc camera."; }, 6000);
+  try {
+    let s;
+    try { s = await navigator.mediaDevices.getUserMedia(CAM); }
+    catch (e) { if (e.name === "OverconstrainedError") s = await navigator.mediaDevices.getUserMedia({ video: true }); else throw e; }
+    if (errEl) errEl.textContent = "";
+    return s;
+  } finally { clearTimeout(slow); }
+}
+function stopCam() { const s = video.srcObject; if (s) { s.getTracks().forEach(t => t.stop()); video.srcObject = null; } }
+let camPaused = false;
+document.addEventListener("visibilitychange", async () => {
+  if (document.hidden) { if (video.srcObject) { stopCam(); camPaused = true; } }
+  else if (camPaused) {
+    camPaused = false;
+    try { video.srcObject = await openCam(null); await video.play(); } catch (e) { console.warn(e); }
+  }
+});
+addEventListener("pagehide", stopCam);
+
 // ---------- Scena 3D ----------
 const canvas = document.getElementById("scene");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -222,8 +252,9 @@ async function start() {
   go.disabled = true;
   try {
     go.textContent = "Pornesc camera…";
-    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" } });
-    video.srcObject = stream;
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia)
+      throw new Error("camera merge doar pe o adresă https://, nu când pagina e deschisă ca fișier.");
+    video.srcObject = await openCam(err);
     await video.play();
     go.textContent = "Încarc modelul de mâini…";
     const fileset = await FilesetResolver.forVisionTasks(WASM);
@@ -236,9 +267,8 @@ async function start() {
   } catch (e) {
     go.disabled = false;
     go.textContent = "Încearcă din nou";
-    err.textContent = e.name === "NotAllowedError"
-      ? "Accesul la cameră a fost refuzat. Permite camera din bara de adrese și încearcă din nou."
-      : "Nu am putut porni: " + (e.message || e);
+    stopCam();
+    err.textContent = camMsg(e);
     console.error(e);
   }
 }
