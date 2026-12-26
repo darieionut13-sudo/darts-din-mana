@@ -23,6 +23,7 @@ button:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
 button:disabled{opacity:.6;cursor:wait}
 .big{font-size:22px;padding:14px 26px;background:var(--bobo);color:#fff;box-shadow:0 5px 0 #c85e1c}
 .big.blue{background:var(--blue);box-shadow:0 5px 0 #1d55b3}
+.big.grape{background:var(--grape);box-shadow:0 5px 0 #5b33b8}
 .ghost{background:transparent;box-shadow:none;text-decoration:underline;color:var(--muted);font-weight:600}
 .screen{position:fixed;inset:0;overflow-y:auto;padding:max(20px,env(safe-area-inset-top)) max(5vw,16px) 28px}
 .screen[hidden]{display:none}
@@ -437,6 +438,88 @@ function drawFlower(ctx, x, y, r, col, t) {
   glow(ctx, "rgba(0,0,0,.25)", 8); ctx.fillStyle = col;
   for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + t / 2000; ctx.beginPath(); ctx.ellipse(Math.cos(a) * r * .55, Math.sin(a) * r * .55, r * .45, r * .3, a, 0, 7); ctx.fill(); }
   ctx.shadowBlur = 0; ctx.fillStyle = "#ffc93c"; ctx.beginPath(); ctx.arc(0, 0, r * .35, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawApple(ctx, x, y, r, shake) {
+  ctx.save(); ctx.translate(x + shake, y);
+  ctx.strokeStyle = "#6f4723"; ctx.lineWidth = Math.max(2, r * .12); ctx.beginPath(); ctx.moveTo(0, -r * .8); ctx.lineTo(r * .1, -r * 1.3); ctx.stroke();
+  ctx.fillStyle = "#20b26b"; ctx.beginPath(); ctx.ellipse(r * .4, -r * 1.15, r * .4, r * .18, -.4, 0, 7); ctx.fill();
+  glow(ctx, "rgba(0,0,0,.3)", 10);
+  const g = ctx.createRadialGradient(-r * .35, -r * .35, r * .1, 0, 0, r); g.addColorStop(0, "#ff9a9a"); g.addColorStop(.4, "#ff3b3b"); g.addColorStop(1, "#b81f1f");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(-r * .3, 0, r * .75, 0, 7); ctx.arc(r * .3, 0, r * .75, 0, 7); ctx.fill();
+  ctx.restore();
+}
+function drawBranch(ctx, x0, x1, y, t) {
+  ctx.save(); ctx.strokeStyle = "#7a5230"; ctx.lineWidth = 14; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(x0, y - 20); ctx.quadraticCurveTo((x0 + x1) / 2, y + 10, x1, y - 30); ctx.stroke();
+  ctx.fillStyle = "#20b26b";
+  for (let i = 0; i <= 8; i++) { const x = x0 + (x1 - x0) * i / 8; ctx.beginPath(); ctx.ellipse(x, y - 30 + Math.sin(i * 2 + t / 600) * 6, 26, 14, i % 2 ? .5 : -.5, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function drawBasket(ctx, x, y, n) {
+  ctx.save();
+  for (let i = 0; i < Math.min(n, 12); i++) drawApple(ctx, x - 36 + (i % 4) * 24, y - 10 - Math.floor(i / 4) * 16, 11, 0);
+  ctx.fillStyle = "#c98f4a"; roundRect(ctx, x - 52, y, 104, 46, 12); ctx.fill();
+  ctx.strokeStyle = "#8a5a22"; ctx.lineWidth = 3; for (let i = 1; i < 3; i++) { ctx.beginPath(); ctx.moveTo(x - 50, y + i * 15); ctx.lineTo(x + 50, y + i * 15); ctx.stroke(); }
+  ctx.restore();
+}
+function drawBarbell(ctx, A, B, r, lit, kg) {
+  const dx = B.x - A.x, dy = B.y - A.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+  const P = (t) => ({ x: A.x + ux * t, y: A.y + uy * t });
+  const e0 = P(-r * 2.2), e1 = P(len + r * 2.2);
+  ctx.save(); ctx.lineCap = "round";
+  if (lit) glow(ctx, "#ffc93c", 30);
+  ctx.strokeStyle = "#9aa6b8"; ctx.lineWidth = r * .3; ctx.beginPath(); ctx.moveTo(e0.x, e0.y); ctx.lineTo(e1.x, e1.y); ctx.stroke();
+  ctx.shadowBlur = 0;
+  for (const [t, s] of [[-r * 1.3, 1], [-r * .6, .75], [len + r * 1.3, 1], [len + r * .6, .75]]) {
+    const p = P(t); ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.atan2(uy, ux));
+    ctx.fillStyle = s === 1 ? "#1d2a44" : "#8b5cf6"; roundRect(ctx, -r * .25, -r * s, r * .5, r * 2 * s, r * .15); ctx.fill(); ctx.restore();
+  }
+  const m = P(len / 2);
+  ctx.font = `800 ${Math.max(18, r * .9)}px "Baloo 2",sans-serif`; ctx.textAlign = "center"; ctx.fillStyle = "#fff"; ctx.strokeStyle = "#1d2a44"; ctx.lineWidth = 5;
+  ctx.strokeText(kg, m.x, m.y - r * 1.2); ctx.fillText(kg, m.x, m.y - r * 1.2);
+  ctx.restore();
+}
+function drawPlane(ctx, x, y, s, ang) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+  glow(ctx, "rgba(0,0,0,.25)", 12);
+  ctx.fillStyle = "#2f7cf6"; ctx.beginPath(); ctx.moveTo(-s * 1.6, -s * .12); ctx.lineTo(s * 1.6, -s * .12); ctx.lineTo(s * 1.6, s * .12); ctx.lineTo(-s * 1.6, s * .12); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = "#ff5b5b"; ctx.beginPath(); ctx.ellipse(0, 0, s * .32, s * .55, 0, 0, 7); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = "#bfe3ff"; ctx.beginPath(); ctx.arc(0, -s * .18, s * .16, 0, 7); ctx.fill();
+  ctx.fillStyle = "#2f7cf6"; ctx.beginPath(); ctx.moveTo(-s * .5, s * .5); ctx.lineTo(s * .5, s * .5); ctx.lineTo(s * .4, s * .65); ctx.lineTo(-s * .4, s * .65); ctx.fill();
+  ctx.restore();
+}
+function drawCoin(ctx, x, y, r, t) {
+  const w = Math.abs(Math.cos(t / 300));
+  ctx.save(); ctx.translate(x, y); ctx.scale(Math.max(.15, w), 1); glow(ctx, "#ffc93c", 24);
+  ctx.fillStyle = "#ffc93c"; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#c98f00"; ctx.lineWidth = Math.max(2, r * .12); ctx.beginPath(); ctx.arc(0, 0, r * .75, 0, 7); ctx.stroke();
+  ctx.fillStyle = "#c98f00"; ctx.beginPath(); ctx.moveTo(0, -r * .45); for (let i = 1; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * .2 : r * .45; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.fill();
+  ctx.restore();
+}
+function drawCloud(ctx, x, y, s) {
+  ctx.save(); ctx.fillStyle = "rgba(255,255,255,.85)";
+  for (const [dx, dy, r] of [[0, 0, 1], [.9, .15, .75], [-.9, .15, .7], [.4, -.4, .7]]) { ctx.beginPath(); ctx.arc(x + dx * s, y + dy * s, r * s, 0, 7); ctx.fill(); }
+  ctx.restore();
+}
+function drawGong(ctx, x, y, r, age, lit) {
+  const wob = age < 900 ? Math.sin(age / 40) * 6 * Math.exp(-age / 300) : 0;
+  ctx.save(); ctx.translate(x, y);
+  ctx.strokeStyle = "#7a5230"; ctx.lineWidth = Math.max(5, r * .15); ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(-r * 1.25, r * 1.6); ctx.lineTo(-r * 1.25, -r * 1.3); ctx.lineTo(r * 1.25, -r * 1.3); ctx.lineTo(r * 1.25, r * 1.6); ctx.stroke();
+  ctx.translate(wob, 0);
+  if (lit) glow(ctx, "#ffc93c", 34);
+  const g = ctx.createRadialGradient(-r * .3, -r * .3, r * .1, 0, 0, r); g.addColorStop(0, "#ffe08a"); g.addColorStop(.6, "#e0a400"); g.addColorStop(1, "#a87400");
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill(); ctx.shadowBlur = 0;
+  ctx.strokeStyle = "#a87400"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(0, 0, r * .55, 0, 7); ctx.stroke();
+  if (age < 500) { const k = age / 500; ctx.globalAlpha = 1 - k; ctx.strokeStyle = "#ffc93c"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(0, 0, r * (1 + k), 0, 7); ctx.stroke(); }
+  ctx.restore();
+}
+function drawGem(ctx, x, y, r, t, col) {
+  ctx.save(); ctx.translate(x, y + Math.sin(t / 300) * 4); glow(ctx, col, 26);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(-r, -r * .3); ctx.lineTo(-r * .5, -r * .8); ctx.lineTo(r * .5, -r * .8); ctx.lineTo(r, -r * .3); ctx.lineTo(0, r); ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0; ctx.fillStyle = "rgba(255,255,255,.5)"; ctx.beginPath(); ctx.moveTo(-r * .5, -r * .8); ctx.lineTo(0, -r * .3); ctx.lineTo(-r, -r * .3); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(r * .5, -r * .8); ctx.lineTo(0, -r * .3); ctx.lineTo(0, r); ctx.lineTo(r, -r * .3); ctx.fillStyle = "rgba(255,255,255,.25)"; ctx.fill();
   ctx.restore();
 }
 function drawSun(ctx, x, y, r, t, pulse) {
@@ -911,6 +994,179 @@ const EX = {
     },
   },
 
+  // ===== Seria „Mușchi puternici” =====
+  girafa: {
+    name: "Girafa", color: "#e0a400", bg: "#fff3c4",
+    short: "Mâinile sus, ridică-te pe vârfuri și ține-te ca să culegi mărul.",
+    how: "Girafa! Întinde mâinile spre măr și ridică-te pe vârfurile picioarelor. Ține-te puțin acolo.",
+    benefit: "gambe, glezne, echilibru",
+    fig: { h: [50, 24], n: [50, 36], hip: [50, 66], le: [44, 20], lh: [42, 6], re: [56, 20], rh: [58, 6], lk: [46, 86], lf: [46, 104], rk: [54, 86], rf: [54, 104] },
+    figExtra: `<circle cx="50" cy="2" r="5" fill="#ff3b3b"/><path d="M44 108h12" stroke="#1d2a44" stroke-width="3"/>`,
+    target: c => c.reps,
+    update(b, st, c) {
+      if (Math.min(b.lh.v, b.rh.v) < VIS) { c.hint("Fă un pas înapoi, să te văd tot."); return; }
+      const armsUp = b.lw.y < b.nose.y && b.rw.y < b.nose.y;
+      if (st.base == null) st.base = b.hp.y;
+      const rise = (st.base - b.hp.y) / b.torso, need = c.easy ? .04 : .07;
+      if (rise < need * .35) st.base = st.base * .9 + b.hp.y * .1;
+      st.r = .22 * b.sw; st.apple = { x: b.sh.x, y: Math.max(b.nose.y - 1.05 * b.torso, .05 * c.VH + st.r * 3) };
+      if (st.mustDown) { if (rise < need * .4) st.mustDown = false; else { c.hint("Coboară încet pe tălpi."); return; } }
+      const ok = armsUp && rise > need;
+      st.t = ok ? (st.t || 0) + c.dt : 0; st.hold = c.easy ? .6 : .9;
+      if (st.t >= st.hold) { st.t = 0; st.mustDown = true; st.basket = (st.basket || 0) + 1; st.fall = { t: c.now, x: st.apple.x, y: st.apple.y }; c.sfx("pop"); c.rep(st.apple); return; }
+      c.hint(!armsUp ? "Întinde mâinile sus, spre măr!" : !ok ? "Acum ridică-te pe vârfuri!" : "Ține-te! Aproape l-ai cules…");
+    },
+    draw(ctx, b, st, c) {
+      if (!st.apple) return;
+      const s = c.toScreen(st.apple), r = st.r * c.scale;
+      drawBranch(ctx, s.x - b.sw * c.scale * 1.4, s.x + b.sw * c.scale * 1.4, s.y - r * 1.4, c.now);
+      if (!st.fall || c.now - st.fall.t > 600) drawApple(ctx, s.x, s.y, r, st.t ? Math.sin(c.now / 30) * 3 * (st.t / st.hold) : 0);
+      else { const k = (c.now - st.fall.t) / 600; drawApple(ctx, s.x + k * (c.W - 110 - s.x), s.y + k * k * (c.H - 220 - s.y), r, 0); }
+      drawBasket(ctx, c.W - 110, c.H - 190, st.basket || 0);
+    },
+  },
+  palma: {
+    name: "Genunchi și palmă", color: "#ff5b5b", bg: "#ffe0e0",
+    short: "Ridică genunchiul și atinge-l cu mâna din partea cealaltă, ca să spargi bula.",
+    how: "Genunchi și palmă! Ridică genunchiul și atinge-l cu mâna din partea cealaltă. Pe rând!",
+    benefit: "abdomen, mușchii din lateralul trunchiului",
+    fig: { h: [48, 22], n: [50, 34], hip: [50, 64], le: [38, 42], lh: [30, 30], re: [60, 50], rh: [46, 64], lk: [44, 88], lf: [44, 110], rk: [46, 66], rf: [56, 88] },
+    figExtra: `<circle cx="44" cy="64" r="8" fill="none" stroke="#ff5b5b" stroke-width="2"/>`,
+    target: c => c.reps * 2,
+    update(b, st, c) {
+      if (Math.min(b.lk.v, b.rk.v) < VIS) { c.hint("Fă un pas înapoi, să-ți văd genunchii."); return; }
+      st.side = st.side || "lk";
+      const k = st.side, hip = k === "lk" ? b.lh : b.rh, hand = k === "lk" ? b.rw : b.lw;
+      st.bub = { x: hip.x * .6 + b.hp.x * .4, y: hip.y + .28 * b.leg }; st.r = .32 * b.sw;
+      const up = b[k].y < hip.y + (c.easy ? .36 : .3) * b.leg;
+      const touch = hand.v > .3 && dist(hand, b[k]) < (c.easy ? .75 : .55) * b.sw;
+      if (up && touch) { st.pop = { ...st.bub, t: c.now }; st.side = k === "lk" ? "rk" : "lk"; c.sfx("pop"); c.rep(st.bub); return; }
+      const kn = k === "lk" ? "stâng" : "drept", hn = k === "lk" ? "dreaptă" : "stângă";
+      c.hint(!up ? `Ridică genunchiul ${kn}!` : `Atinge-l cu mâna ${hn}!`);
+    },
+    draw(ctx, b, st, c) {
+      if (!st.bub) return;
+      const s = c.toScreen(st.bub), r = st.r * c.scale;
+      ctx.save(); glow(ctx, "rgba(255,255,255,.9)", 20);
+      const g = ctx.createRadialGradient(s.x - r * .3, s.y - r * .3, r * .1, s.x, s.y, r);
+      g.addColorStop(0, "rgba(255,255,255,.95)"); g.addColorStop(.5, "rgba(190,230,255,.45)"); g.addColorStop(1, "rgba(139,92,246,.6)");
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, s.y + Math.sin(c.now / 300) * 5, r, 0, 7); ctx.fill(); ctx.restore();
+      if (st.pop) { const p = c.toScreen(st.pop); drawShards(ctx, p.x, p.y, c.now - st.pop.t, "#8b5cf6", r); }
+    },
+  },
+  halter: {
+    name: "Halterofilul", color: "#8b5cf6", bg: "#ece3ff",
+    short: "Ține haltera la umeri, apoi împinge-o drept în sus.",
+    how: "Halterofilul! Ține mâinile la umeri, apoi împinge haltera sus, deasupra capului, cu brațele drepte.",
+    benefit: "umeri, partea din spate a brațelor, spatele de sus",
+    fig: { h: [50, 26], n: [50, 38], hip: [50, 70], le: [38, 20], lh: [36, 6], re: [62, 20], rh: [64, 6], lk: [44, 90], lf: [42, 112], rk: [56, 90], rf: [58, 112] },
+    figExtra: `<path d="M24 6h52" stroke="#1d2a44" stroke-width="3"/><rect x="22" y="0" width="5" height="12" fill="#1d2a44"/><rect x="73" y="0" width="5" height="12" fill="#1d2a44"/>`,
+    target: c => c.reps,
+    update(b, st, c) {
+      if (Math.min(b.lw.v, b.rw.v, b.le.v, b.re.v) < VIS) { c.hint("Să-ți văd bine mâinile și coatele."); return; }
+      const even = Math.abs(b.lw.y - b.rw.y) < (c.easy ? .6 : .4) * b.sw;
+      const down = [b.lw, b.rw].every(w => Math.abs(w.y - b.sh.y) < .4 * b.torso);
+      const up = b.lw.y < b.nose.y - .3 * b.torso && b.rw.y < b.nose.y - .3 * b.torso && b.le.y < b.nose.y + .1 * b.torso && b.re.y < b.nose.y + .1 * b.torso;
+      st.up = up;
+      if (down) st.ready = true;
+      if (st.ready && up && even) { st.ready = false; st.liftT = c.now; c.sfx("bell"); c.rep({ x: b.sh.x, y: (b.lw.y + b.rw.y) / 2 }); return; }
+      c.hint(!even ? "Ține haltera dreaptă, mâinile la aceeași înălțime." : st.ready ? "Împinge haltera sus!" : "Coboară haltera la umeri.");
+    },
+    draw(ctx, b, st, c) {
+      if (b.lw.v < .3 || b.rw.v < .3) return;
+      const A = c.toScreen(b.lw), B = c.toScreen(b.rw);
+      drawBarbell(ctx, A, B, b.sw * c.scale * .28, c.now - (st.liftT || 0) < 500, `${(c.count + 1) * 5} kg`);
+      if (c.now - (st.liftT || 0) < 600) drawBanner(ctx, c, "Puternic!", "#8b5cf6");
+    },
+  },
+  avion: {
+    name: "Avionul", color: "#2f7cf6", bg: "#dbeeff",
+    short: "Brațele întinse ca aripile: înclină-le ca să conduci avionul spre monede.",
+    how: "Avionul! Întinde brațele lateral, ca aripile, și înclină-te puțin ca să duci avionul la monede.",
+    benefit: "umeri, spate, mijlocul corpului",
+    fig: { h: [50, 24], n: [50, 36], hip: [50, 68], le: [34, 34], lh: [16, 30], re: [66, 38], rh: [84, 42], lk: [44, 90], lf: [42, 112], rk: [56, 90], rf: [58, 112] },
+    figExtra: `<circle cx="20" cy="10" r="6" fill="#ffc93c"/>`,
+    target: c => c.reps + 4,
+    update(b, st, c) {
+      if (Math.min(b.lw.v, b.rw.v) < VIS) { c.hint("Să-ți văd bine mâinile."); return; }
+      const wings = [b.lw, b.rw].every(w => Math.abs(w.x - b.sh.x) > 1.1 * b.sw && Math.abs(w.y - b.sh.y) < .55 * b.torso);
+      const A = c.toScreen(b.lw), B = c.toScreen(b.rw), Lw = A.x < B.x ? A : B, Rw = A.x < B.x ? B : A;
+      const slope = clamp((Rw.y - Lw.y) / Math.max(40, Rw.x - Lw.x), -.6, .6);
+      st.ang = st.ang == null ? slope : st.ang * .8 + slope * .2;
+      if (st.px == null) st.px = .5;
+      if (wings) st.px = clamp(st.px + st.ang * (c.easy ? 1.4 : 1.1) * c.dt, .08, .92);
+      if (st.coin == null) { let x; do { x = rnd(.15, .85); } while (Math.abs(x - st.px) < .2); st.coin = x; st.born = c.now; }
+      if (wings && Math.abs(st.px - st.coin) < (c.easy ? .07 : .05)) { st.got = { x: st.coin, t: c.now }; st.coin = null; c.sfx("pop"); c.rep(); return; }
+      st.wings = wings;
+      c.hint(!wings ? "Întinde brațele lateral, ca aripile!" : `Înclină aripile spre ${(st.coin < st.px) ? "stânga" : "dreapta"} ecranului!`);
+    },
+    draw(ctx, b, st, c) {
+      if (st.px == null) return;
+      const y = Math.max(190, c.H * .27), s = Math.min(46, c.W * .05);
+      for (let i = 0; i < 3; i++) drawCloud(ctx, ((c.now / 40 + i * 420) % (c.W + 200)) - 100, y - 50 + i * 40, 22 + i * 6);
+      if (st.coin != null) drawCoin(ctx, st.coin * c.W, y, s * .5, c.now);
+      if (st.got && c.now - st.got.t < 400) drawShards(ctx, st.got.x * c.W, y, c.now - st.got.t, "#ffc93c", s * .6);
+      drawPlane(ctx, st.px * c.W, y, s, (st.ang || 0) * .9);
+      if (!st.wings) { ctx.save(); ctx.globalAlpha = .7; ctx.fillStyle = "#fff"; ctx.font = `700 20px "Baloo 2",sans-serif`; ctx.textAlign = "center"; ctx.fillText("Întinde aripile!", st.px * c.W, y + s * 1.3); ctx.restore(); }
+    },
+  },
+  gong: {
+    name: "Gongul", color: "#e0a400", bg: "#fff3c4",
+    short: "Ridică piciorul lateral, drept, și lovește gongul. Pe rând, cu fiecare picior.",
+    how: "Gongul! Ridică piciorul în lateral, cât mai drept, și lovește gongul din parte.",
+    benefit: "fesieri, exteriorul coapselor, echilibru",
+    fig: { h: [44, 22], n: [46, 34], hip: [48, 66], le: [36, 48], lh: [30, 62], re: [58, 48], rh: [66, 60], lk: [44, 88], lf: [44, 110], rk: [66, 80], rf: [82, 92] },
+    figExtra: `<circle cx="90" cy="88" r="7" fill="#e0a400"/>`,
+    target: c => c.reps * 2,
+    update(b, st, c) {
+      if (Math.min(b.la.v, b.ra.v) < VIS) { c.hint("Fă un pas înapoi, să-ți văd picioarele."); return; }
+      st.foot = st.foot || "la";
+      const a = b[st.foot], other = b[st.foot === "la" ? "ra" : "la"], hip = st.foot === "la" ? b.lh : b.rh;
+      const out = Math.sign(hip.x - b.hp.x) || 1, reach = (c.easy ? .85 : 1.05) * b.sw;
+      st.gong = { x: b.hp.x + out * (reach + .35 * b.sw), y: Math.max(b.la.y, b.ra.y) - .28 * b.leg }; st.r = .32 * b.sw;
+      st.hitT = st.hitT || {};
+      if ((a.x - b.hp.x) * out > reach && a.y < other.y - (c.easy ? .05 : .09) * b.leg) {
+        st.hitT[st.foot] = c.now; st.foot = st.foot === "la" ? "ra" : "la"; c.sfx("bell"); c.rep(st.gong); return;
+      }
+      c.hint(`Ridică piciorul ${st.foot === "la" ? "stâng" : "drept"} în lateral și lovește gongul!`);
+    },
+    draw(ctx, b, st, c) {
+      if (!st.gong) return;
+      const s = c.toScreen(st.gong), last = Math.max(st.hitT.la || -1e9, st.hitT.ra || -1e9);
+      drawGong(ctx, s.x, s.y, st.r * c.scale, c.now - last, true);
+      if (c.now - last < 500) drawBanner(ctx, c, "BONG!", "#e0a400");
+    },
+  },
+  patinator: {
+    name: "Patinatorul", color: "#16a05e", bg: "#d6f5e5",
+    short: "Pas mare în lateral, îndoaie genunchiul din partea aceea și culege diamantul.",
+    how: "Patinatorul! Fă un pas mare în lateral și îndoaie genunchiul din partea aceea, ca să culegi diamantul.",
+    benefit: "coapse, fesieri, interiorul coapselor",
+    fig: { h: [36, 30], n: [38, 42], hip: [42, 72], le: [30, 54], lh: [30, 70], re: [48, 54], rh: [50, 70], lk: [30, 90], lf: [24, 110], rk: [62, 92], rf: [84, 110] },
+    figExtra: `<path d="M10 100l6-6h8l6 6-10 10z" fill="#20b26b"/>`,
+    target: c => c.reps * 2,
+    update(b, st, c) {
+      if (Math.min(b.la.v, b.ra.v, b.lk.v, b.rk.v) < VIS) { c.hint("Fă un pas înapoi, să-ți văd picioarele."); return; }
+      const narrow = dist(b.la, b.ra) < 1.25 * b.sw;
+      if (st.c0 == null) st.c0 = b.hp.x;
+      if (narrow) st.c0 = st.c0 * .9 + b.hp.x * .1;
+      st.s = st.s || 1;
+      const s = st.s; st.fy = Math.max(b.la.y, b.ra.y);
+      st.gem = { x: st.c0 + s * 1.5 * b.sw, y: st.fy - .05 * b.leg }; st.r = .28 * b.sw;
+      if (st.wait) { if (narrow) st.wait = false; else { c.hint("Revino la mijloc, cu picioarele apropiate."); return; } }
+      const wide = dist(b.la, b.ra) > (c.easy ? 1.4 : 1.7) * b.sw;
+      const shift = (b.hp.x - st.c0) * s > (c.easy ? .2 : .35) * b.sw;
+      const bentSide = (b.la.x - b.ra.x) * s > 0 ? "l" : "r";
+      const kneeA = bentSide === "l" ? angle(b.lh, b.lk, b.la) : angle(b.rh, b.rk, b.ra);
+      if (wide && shift && kneeA < (c.easy ? 155 : 145)) { st.got = { ...st.gem, t: c.now }; st.s = -s; st.wait = true; c.sfx("bell"); c.rep(st.gem); return; }
+      c.hint(!wide ? "Fă un pas mare în lateral, spre diamant!" : !shift ? "Mută-te spre diamant." : "Îndoaie genunchiul din partea aceea!");
+    },
+    draw(ctx, b, st, c) {
+      if (st.gem && !st.wait) { const s = c.toScreen(st.gem); drawGem(ctx, s.x, s.y, st.r * c.scale, c.now, "#20b26b"); }
+      if (st.got && c.now - st.got.t < 450) { const s = c.toScreen(st.got); drawShards(ctx, s.x, s.y, c.now - st.got.t, "#20b26b", st.r * c.scale); }
+    },
+  },
+
   // ===== Seria „Spate drept” (scolioză toraco-lombară) =====
   statuia: {
     name: "Statuia dreaptă", color: "#2f7cf6", bg: "#dbe8ff", hold: true,
@@ -1052,6 +1308,7 @@ const EX = {
 };
 const SERIES = {
   zilnic: { name: "Mișcare zilnică", desc: "Jocuri de mișcare pentru tot corpul și exerciții de la ora de sport: spargi baloane, lovești ținte, sari coarda, șutezi mingea, bați toba, sari peste pârâu și te ferești de bulgări.", ids: ["stele", "box", "broscuta", "coarda", "copacul", "fotbal", "gradinar", "toba", "moara", "parau", "eschiva", "steluta"], btn: "" },
+  forta: { name: "Mușchi puternici", desc: "Șase jocuri pentru mușchii pe care celelalte îi lucrează mai puțin: gambe, abdomen, umeri, spate, fesieri și coapse.", ids: ["girafa", "palma", "halter", "avion", "gong", "patinator"], btn: "grape" },
   spate: { name: "Spate drept", desc: "Exerciții de postură și de întărire a spatelui, gândite pentru copiii cu scolioză toraco-lombară. Bobo arată pe o nivelă cât de drepți sunt umerii și bazinul.", warn: "Doar cu acordul kinetoterapeutului.", ids: ["statuia", "racheta", "fluturele", "pasarea", "podul", "corectia"], btn: "blue" },
 };
 Object.values(SERIES).forEach(s => s.ids.forEach(id => { if (cfg.on[id] === undefined) cfg.on[id] = true; }));
