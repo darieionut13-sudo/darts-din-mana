@@ -71,6 +71,8 @@ p{margin:0}
 .counter.bump{animation:bump .35s}
 @keyframes bump{50%{transform:scale(1.15)}}
 .bottom{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;padding:0 16px;z-index:25}
+#timer{background:rgba(255,255,255,.9);padding:6px 14px;border-radius:999px;font-weight:700;font-size:17px;font-variant-numeric:tabular-nums}
+#timer[hidden]{display:none}
 #dots{display:flex;gap:8px;background:rgba(255,255,255,.9);padding:8px 12px;border-radius:999px}
 #dots i{width:14px;height:14px;border-radius:50%;background:#c9d6ea}
 #dots i.done{background:var(--leaf)}
@@ -101,6 +103,8 @@ p{margin:0}
 .stickers{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0}
 .stickers svg{width:66px;height:78px;background:#fff6d6;border-radius:16px;padding:4px}
 .bigstars{font-size:56px;font-weight:800;color:#e0a400;line-height:1;margin:6px 0}
+.moved{display:inline-block;background:#e3f1ff;color:#1d55b3;border-radius:999px;padding:6px 16px;font-size:20px;margin:6px 4px 0}
+.moved span{font-size:15px;color:var(--muted)}
 .streak{display:inline-block;background:#fff3d6;color:#8a5a00;border-radius:999px;padding:4px 14px;font-weight:700;margin-top:8px}
 
 /* Ferestre și părinți */
@@ -132,10 +136,11 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3ebf5;white-spac
       <svg class="bobo" viewBox="0 0 160 160" aria-hidden="true" id="boboHome"></svg>
       <div>
         <h1>Mișcare cu Bobo</h1>
-        <p>Bobo te vede prin cameră și numără cu tine. Fă exercițiile, adună stele, medalii și trofee!</p>
+        <p>Bobo te vede prin cameră și numără cu tine. Fă exercițiile, adună stele și trofee!</p>
         <div class="stats">
           <div><b id="stStars">0</b>stele adunate</div>
           <div><b id="stStreak">0</b>zile la rând</div>
+          <div><b id="stToday">0 min</b>de mișcare azi</div>
           <div><b id="stLast">–</b>ultimul antrenament</div>
         </div>
         <div id="err"></div>
@@ -181,7 +186,7 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3ebf5;white-spac
     </div>
     <div class="panel">
       <h2>Jurnal</h2>
-      <div class="scroll"><table><thead><tr><th>Data</th><th>Seria</th><th>Durată</th><th>Exerciții (făcute / țintă)</th><th>Stele</th></tr></thead><tbody id="journal"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Data</th><th>Seria</th><th>Timp de mișcare</th><th>Durată cu pauze</th><th>Exerciții (făcute / țintă)</th><th>Stele</th></tr></thead><tbody id="journal"></tbody></table></div>
     </div>
     <div class="panel" style="font-size:16px;color:var(--muted)">Camera rulează doar în browser: imaginile nu se salvează și nu pleacă nicăieri. Setările și jurnalul rămân doar pe acest dispozitiv.</div>
   </div>
@@ -198,7 +203,7 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3ebf5;white-spac
   <div id="cheer"></div>
   <div class="center" id="msg" hidden><div class="bubble" id="msgBody"></div></div>
   <canvas id="fx"></canvas>
-  <div class="bottom"><div id="dots"></div><button id="stop">Stop</button></div>
+  <div class="bottom"><div id="timer" title="Timp de mișcare, fără pauze">⏱ 0:00</div><div id="dots"></div><button id="stop">Stop</button></div>
 </div>
 <video id="video" playsinline muted hidden></video>
 
@@ -555,7 +560,7 @@ const EX = {
       }
       for (let i = st.list.length - 1; i >= 0; i--) {
         const o = st.list[i]; o.y -= o.vy * c.dt; o.x += Math.sin(c.now / 500 + o.ph) * .2 * b.sw * c.dt;
-        if ([b.lw, b.rw].some(w => w.v > .4 && Math.hypot(w.x - o.x, w.y - o.y) < r * 1.3)) {
+        if (o.y < b.sh.y + (c.easy ? .35 : .15) * b.torso && [b.lw, b.rw].some(w => w.v > .4 && Math.hypot(w.x - o.x, w.y - o.y) < r * 1.3)) {
           st.list.splice(i, 1); st.pops.push({ x: o.x, y: o.y, t: c.now, col: o.col[0] }); c.sfx("pop"); c.rep(o);
         } else if (o.y < -r * 3) st.list.splice(i, 1);
       }
@@ -1331,6 +1336,9 @@ function renderHome() {
   $("stStars").textContent = totalStars;
   $("stStreak").textContent = streak();
   const last = journal[journal.length - 1];
+  const today = new Date().toLocaleDateString("sv");
+  const act = journal.filter(j => new Date(j.date).toLocaleDateString("sv") === today).reduce((t, j) => t + (j.active || 0), 0);
+  $("stToday").textContent = act < 60 && act > 0 ? `${act} s` : `${Math.round(act / 60)} min`;
   $("stLast").textContent = last ? new Date(last.date).toLocaleDateString("ro-RO", { day: "numeric", month: "short" }) : "–";
 }
 function streak() {
@@ -1370,10 +1378,10 @@ function renderParents() {
   tb.replaceChildren(...(rows.length ? rows.map(j => {
     const tr = document.createElement("tr");
     [new Date(j.date).toLocaleString("ro-RO", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), SERIES[j.series]?.name || "Mișcare zilnică",
-      `${Math.max(1, Math.round(j.secs / 60))} min`, j.items.map(i => `${EX[i.id]?.name || i.id} ${i.reps}/${i.target}`).join(", "), j.stars]
+      j.active != null ? fmtLong(j.active) : "–", `${Math.max(1, Math.round(j.secs / 60))} min`, j.items.map(i => `${EX[i.id]?.name || i.id} ${i.reps}/${i.target}${i.secs != null ? ` (${fmt(i.secs)})` : ""}`).join(", "), j.stars]
       .forEach(t => { const td = document.createElement("td"); td.textContent = t; tr.appendChild(td); });
     return tr;
-  }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="5">Niciun antrenament încă.</td>' })]));
+  }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="6">Niciun antrenament încă.</td>' })]));
 }
 $("exChecks").addEventListener("change", e => { const id = e.target.dataset.ex; if (id) { cfg.on[id] = e.target.checked; save("bobo-cfg", cfg); } });
 $("openParents").onclick = () => { renderParents(); show("parents"); };
@@ -1580,13 +1588,16 @@ const toScreen = p => ({ x: W - (ox + p.x * scale), y: oy + p.y * scale });
 const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28]];
 
 // ---------- Antrenamentul ----------
+const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+const fmtLong = s => s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ""}`;
 let plan = [], idx = 0, phase = "idle", phaseAt = 0, ex = null, st = {}, count = 0, target = 0, seriesId = "zilnic";
+let exActive = 0, lastLoopT = 0, timerSec = -1;
 let session = null, smooth = null, body = null, lastPose = 0, okSince = 0, hintText = "";
 
 async function startWorkout(sid, list, btn) {
   if (!(await startCamera(btn))) return;
   seriesId = sid; plan = list; idx = 0;
-  session = { date: new Date().toISOString(), start: performance.now(), items: [], stars: 0, series: sid };
+  session = { date: new Date().toISOString(), start: performance.now(), items: [], stars: 0, series: sid, active: 0 }; exActive = 0; $("timer").textContent = "⏱ 0:00";
   show("stage"); $("hud").hidden = true; $("coach").hidden = true; $("coachSvg").innerHTML = boboSVG(); renderDots();
   fx.clearAll(); setPhase("check");
 }
@@ -1604,6 +1615,7 @@ function setPhase(p) {
     speak("Salut! Fă câțiva pași înapoi, să te văd tot, de la cap la picioare.");
   }
   if (p === "intro") {
+    exActive = 0;
     fx.clearHero();
     ex = EX[plan[idx]]; st = {}; count = 0; target = ex.target(cfg);
     $("exName").textContent = ex.name; $("missionFig").innerHTML = exIcon(plan[idx]);
@@ -1617,8 +1629,8 @@ function setPhase(p) {
   }
   if (p === "go") { msg(""); coachSay(["Hai că poți!", "Sunt aici cu tine!", "Începem!"][(Math.random() * 3) | 0]); }
   if (p === "done") {
-    session.items.push({ id: plan[idx], reps: count, target });
-    msg(`<h2 style="font-size:46px;color:${ex.color}">Bravo!</h2><p>Ai terminat „${ex.name}”.</p>`);
+    session.items.push({ id: plan[idx], reps: count, target, secs: Math.round(exActive / 1000) });
+    msg(`<h2 style="font-size:46px;color:${ex.color}">Bravo!</h2><p>Ai terminat „${ex.name}” în <b>${fmt(Math.round(exActive / 1000))}</b>.</p>`);
     tone([660, 880], .14); speak("Bravo!");
   }
   if (p === "rest") {
@@ -1633,11 +1645,11 @@ function setHint(t) { if (t !== hintText) { hintText = t; $("hint").textContent 
 function nextExercise() { idx++; if (idx < plan.length) setPhase("intro"); else finish(false); }
 
 function finish(stopped) {
-  if (phase === "go" && count > 0) session.items.push({ id: plan[idx], reps: count, target });
+  if (phase === "go" && count > 0) session.items.push({ id: plan[idx], reps: count, target, secs: Math.round(exActive / 1000) });
   phase = "idle"; $("hud").hidden = true; $("coach").hidden = true;
   const secs = Math.round((performance.now() - session.start) / 1000);
   if (session.items.length) {
-    journal.push({ date: session.date, secs, items: session.items, stars: session.stars, series: session.series });
+    journal.push({ date: session.date, secs, active: Math.round(session.active / 1000), items: session.items, stars: session.stars, series: session.series });
     journal = journal.slice(-300); save("bobo-journal", journal);
     totalStars += session.stars; save("bobo-stars", totalStars);
   }
@@ -1647,7 +1659,8 @@ function finish(stopped) {
   msg(`<div class="anchor" id="anchor"></div>
     <h2>${stopped ? "Gata pentru acum!" : "Antrenament terminat!"}</h2>
     <div class="bigstars"><span id="starCount">0</span> ★</div>
-    <p>${session.stars === 1 ? "stea adunată" : "stele adunate"} în ${Math.max(1, Math.round(secs / 60))} min</p>
+    <p>${session.stars === 1 ? "stea adunată" : "stele adunate"}</p>
+    <div class="moved">⏱ <b>${fmtLong(Math.round(session.active / 1000))}</b> de mișcare <span>(fără pauze)</span></div>
     ${streakTxt ? `<div class="streak">${streakTxt}</div>` : ""}
     ${done.length ? `<div class="stickers">${done.map(i => `<svg viewBox="0 0 100 120">${exIcon(i.id)}</svg>`).join("")}</div>` : ""}
     <p style="margin-top:12px"><button class="big" id="homeBtn">Acasă</button></p>`);
@@ -1723,7 +1736,13 @@ let lastVT = -1;
 function loop(now) {
   requestAnimationFrame(loop);
   fx.frame(now);
+  const dLoop = Math.min(now - (lastLoopT || now), 250); lastLoopT = now;
   if ($("stage").hidden) return;
+  if (phase === "go" && session) {
+    session.active += dLoop; exActive += dLoop;
+    const sec = Math.floor(session.active / 1000);
+    if (sec !== timerSec) { timerSec = sec; $("timer").textContent = "⏱ " + fmt(sec); }
+  }
   if (camReady && !window.__noDetect && video.readyState >= 2 && video.currentTime !== lastVT) {
     lastVT = video.currentTime; VW = video.videoWidth || VW; VH = video.videoHeight || VH;
     const r = landmarker.detectForVideo(video, now);
