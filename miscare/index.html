@@ -819,14 +819,15 @@ const armOut = (b, s, e) => Math.abs(e.y - s.y) < .45 * b.sw && Math.abs(e.x - s
 const PC = ["#2f7cf6", "#ff8a3d"];                 // Jucătorul 1 (stânga pe ecran), Jucătorul 2 (dreapta)
 const duoS = bs => (bs[0].sw + bs[1].sw) / 2;
 const innerHand = (b, o) => Math.abs(b.lw.x - o.sh.x) < Math.abs(b.rw.x - o.sh.x) ? b.lw : b.rw;
-const allVis = (bs, keys) => bs.every(b => keys.every(k => b[k].v >= VIS));
+const DVIS = .3;
+const allVis = (bs, keys) => bs.every(b => keys.every(k => b[k].v >= DVIS));
 function squatOf(st, i, b, c) {
   st.base = st.base || [];
   let base = st.base[i];
   if (base == null || b.hp.y < base) base = b.hp.y; else base += (b.hp.y - base) * .004;
   st.base[i] = base;
   const d = (b.hp.y - base) / b.torso;
-  return d > (c.easy ? .22 : .32) ? "down" : d < .1 ? "up" : "mid";
+  return d > (c.easy ? .16 : .22) ? "down" : d < .08 ? "up" : "mid";
 }
 const floorY = (c, bs) => Math.min(c.H - 92, Math.max(...bs.map(b => c.toScreen({ x: 0, y: Math.max(b.la.y, b.ra.y) }).y)) + 8);
 const BRICK = ["#ff5b5b", "#ffc93c", "#20b26b", "#2f7cf6", "#8b5cf6", "#ff8a3d"];
@@ -848,6 +849,19 @@ function drawHandle(ctx, s, r, col, on) {
   ctx.save(); if (on) glow(ctx, col, 26);
   ctx.fillStyle = on ? col : "rgba(255,255,255,.85)"; ctx.strokeStyle = col; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
+}
+function drawDuoStatus(ctx, c, ok) {
+  const y = 96, x = c.W / 2;
+  ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (let i = 0; i < 2; i++) {
+    const cx = x + (i ? 44 : -44), on = ok[i];
+    if (on) glow(ctx, "#20b26b", 18);
+    ctx.fillStyle = on ? "#20b26b" : "rgba(255,255,255,.92)"; ctx.strokeStyle = PC[i]; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(cx, y, 28, 0, 7); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.fillStyle = on ? "#fff" : PC[i]; ctx.font = `800 ${on ? 30 : 26}px "Baloo 2",sans-serif`; ctx.fillText(on ? "✓" : String(i + 1), cx, y + 2);
+  }
+  ctx.fillStyle = "#fff"; ctx.font = `800 26px "Baloo 2",sans-serif`; ctx.fillText("+", x, y + 2);
+  ctx.restore();
 }
 function drawWater(ctx, c, y, x0, x1, t) {
   ctx.save(); const g = ctx.createLinearGradient(0, y, 0, c.H); g.addColorStop(0, "#5ec8ff"); g.addColorStop(1, "#1d6fd6");
@@ -1868,15 +1882,18 @@ const EX = {
       if (st.armed == null) st.armed = true;
       st.want = st.want || "mijloc";
       const ha = innerHand(A, B), hb = innerHand(B, A), d = dist(ha, hb), m = mid(ha, hb);
-      const top = Math.min(A.nose.y, B.nose.y), hip = (A.hp.y + B.hp.y) / 2;
-      st.spot = { x: (A.sh.x + B.sh.x) / 2, y: st.want === "sus" ? top - .3 * A.torso : (A.sh.y + B.sh.y) / 2 + .15 * A.torso }; st.S = S;
-      if (Math.abs(A.sh.x - B.sh.x) > 5 * S) { c.hint("Apropiați-vă unul de altul!"); return; }
-      if (d > 1.3 * S) st.armed = true;
-      if (st.armed && d < (c.easy ? .9 : .65) * S) {
-        const ok = c.easy || (st.want === "sus" ? m.y < top : m.y > top && m.y < hip);
+      const top = Math.min(A.nose.y, B.nose.y), shY = (A.sh.y + B.sh.y) / 2;
+      st.spot = { x: (A.sh.x + B.sh.x) / 2, y: st.want === "sus" ? top - .3 * A.torso : shY + .15 * A.torso }; st.S = S;
+      const near = (h, o) => Math.abs(h.x - st.spot.x) < Math.abs(o.sh.x - st.spot.x) * .6 + .6 * S;
+      st.ok = [st.armed && near(ha, A), st.armed && near(hb, B)];
+      if (Math.abs(A.sh.x - B.sh.x) > 6 * S) { c.hint("Apropiați-vă unul de altul!"); return; }
+      if (d > 1.2 * S) st.armed = true;
+      if (st.armed && d < (c.easy ? 1.3 : 1.05) * S) {
+        const ok = c.easy || (st.want === "sus" ? m.y < shY : m.y > top);
         if (ok) { st.armed = false; st.hit = { ...m, t: c.now }; st.want = st.want === "sus" ? "mijloc" : "sus"; st.plankT = c.now; c.sfx("pop"); c.rep(m); return; }
+        c.hint(st.want === "sus" ? "Mai sus! Palma deasupra umerilor!" : "Mai jos, la mijloc!"); return;
       }
-      c.hint(!st.armed ? "Desfaceți mâinile, apoi încă o palmă!" : st.want === "sus" ? "Bateți palma SUS, deasupra capului!" : "Bateți palma la MIJLOC, în dreptul pieptului!");
+      c.hint(!st.armed ? "Desfaceți mâinile, apoi încă o palmă!" : st.want === "sus" ? "Bateți palma SUS!" : "Bateți palma la MIJLOC!");
     },
     draw(ctx, bs, st, c) {
       const [A, B] = bs, fy = floorY(c, bs);
@@ -1913,16 +1930,17 @@ const EX = {
     update(bs, st, c) {
       const [A, B] = bs, S = duoS(bs);
       if (!allVis(bs, ["lw", "rw"])) { c.hint("Să vă văd bine mâinile la amândoi."); return; }
-      if (!st.blk) st.blk = { h: rnd(.15, .85), col: BRICK[c.count % BRICK.length], t: c.now };
-      const cx = (A.sh.x + B.sh.x) / 2, gap = Math.abs(A.sh.x - B.sh.x), hw = Math.max(gap * .28, .6 * S), dir = Math.sign(A.sh.x - B.sh.x) || 1;
-      const top = Math.min(A.nose.y, B.nose.y) - .2 * A.torso, bot = (A.hp.y + B.hp.y) / 2, y = top + (bot - top) * st.blk.h;
-      st.hA = { x: cx + dir * hw, y }; st.hB = { x: cx - dir * hw, y }; st.c = { x: cx, y }; st.hw = hw;
-      const r = (c.easy ? .75 : .55) * S;
-      st.tA = [A.lw, A.rw].some(w => dist(w, st.hA) < r); st.tB = [B.lw, B.rw].some(w => dist(w, st.hB) < r); st.r = r;
+      if (!st.blk) st.blk = { h: rnd(0, 1), col: BRICK[c.count % BRICK.length], t: c.now };
+      const gap = Math.abs(A.sh.x - B.sh.x), dir = Math.sign(A.sh.x - B.sh.x) || 1, reach = Math.min(1.1 * S, gap * .4);
+      const top = Math.min(A.nose.y, B.nose.y) - .1 * A.torso, bot = (A.sh.y + B.sh.y) / 2 + .55 * A.torso, y = top + (bot - top) * st.blk.h;
+      st.hA = { x: A.sh.x - dir * reach, y }; st.hB = { x: B.sh.x + dir * reach, y }; st.c = mid(st.hA, st.hB); st.hw = Math.abs(st.hA.x - st.hB.x) / 2;
+      const r = (c.easy ? 1.05 : .85) * S; st.r = r;
+      if ([A.lw, A.rw].some(w => dist(w, st.hA) < r)) st.lastA = c.now;
+      if ([B.lw, B.rw].some(w => dist(w, st.hB) < r)) st.lastB = c.now;
+      st.tA = c.now - (st.lastA || 0) < 350; st.tB = c.now - (st.lastB || 0) < 350; st.ok = [st.tA, st.tB];
       st.hold = st.tA && st.tB ? (st.hold || 0) + c.dt : 0;
-      if (st.hold > .35) { st.fly = { from: { x: cx, y }, t: c.now, col: st.blk.col }; st.blk = null; st.hold = 0; c.sfx("drum"); c.rep({ x: cx, y }); return; }
-      if (gap > 5 * S) { c.hint("Apropiați-vă unul de altul!"); return; }
-      c.hint(st.tA && !st.tB ? "Jucătorul 2, prinde și tu cărămida!" : st.tB && !st.tA ? "Jucătorul 1, prinde și tu cărămida!" : "Prindeți cărămida amândoi, fiecare de mânerul lui!");
+      if (st.hold > .25) { st.fly = { from: st.c, t: c.now, col: st.blk.col }; st.blk = null; st.hold = 0; st.lastA = st.lastB = 0; c.sfx("drum"); c.rep(st.c); return; }
+      c.hint(st.tA && !st.tB ? "Jucătorul 2, prinde și tu mânerul tău!" : st.tB && !st.tA ? "Jucătorul 1, prinde și tu mânerul tău!" : "Fiecare atinge mânerul de culoarea lui!");
     },
     draw(ctx, bs, st, c) {
       const fy = floorY(c, bs), mx = c.toScreen(st.c || bs[0].sh).x;
@@ -1935,14 +1953,14 @@ const EX = {
         drawBrick(ctx, f.x + (mx - f.x) * k, f.y + (ty - f.y) * k - Math.sin(k * Math.PI) * 60, bw, bh, st.fly.col);
       }
       if (st.blk && st.hA) {
-        const a = c.toScreen(st.hA), b = c.toScreen(st.hB), m = c.toScreen(st.c), w = Math.abs(a.x - b.x), h = Math.min(60, w * .3);
+        const a = c.toScreen(st.hA), b = c.toScreen(st.hB), m = c.toScreen(st.c), w = Math.max(80, Math.abs(a.x - b.x)), h = Math.min(60, w * .3);
         const born = Math.min(1, (c.now - st.blk.t) / 250), wob = st.hold ? Math.sin(c.now / 40) * 2 : 0;
         ctx.save(); ctx.globalAlpha = born; ctx.strokeStyle = "#5a3a1a"; ctx.lineWidth = 6;
         ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
         drawBrick(ctx, m.x + wob, m.y, w * .62, h, st.blk.col); ctx.restore();
         const r = st.r * c.scale * .6;
         drawHandle(ctx, a, r, PC[0], st.tA); drawHandle(ctx, b, r, PC[1], st.tB);
-        if (st.hold) { ctx.save(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(m.x, m.y - h, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * st.hold / .35); ctx.stroke(); ctx.restore(); }
+        if (st.hold) { ctx.save(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(m.x, m.y - h, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, st.hold / .25)); ctx.stroke(); ctx.restore(); }
       }
     },
   },
@@ -1954,20 +1972,22 @@ const EX = {
     fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [62, 46], lh: [80, 52], re: [40, 46], rh: [36, 60], lk: [45, 88], lf: [40, 110], rk: [55, 88], rf: [60, 110] },
     fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [60, 46], lh: [64, 60], re: [44, 46], rh: [36, 52], lk: [45, 88], lf: [40, 110], rk: [55, 88], rf: [60, 110] },
     figExtra: `<path d="M40 64h36" stroke="#9aa0aa" stroke-width="5"/><rect x="34" y="84" width="34" height="14" rx="7" fill="#8a5d34"/>`,
-    target: c => c.reps * 2,
+    target: c => c.reps,
     update(bs, st, c) {
       const [A, B] = bs;
       if (!allVis(bs, ["lw", "rw"])) { c.hint("Să vă văd bine mâinile la amândoi."); return; }
       const ha = innerHand(A, B), hb = innerHand(B, A);
       const ea = Math.abs(ha.x - A.sh.x) / A.sw, eb = Math.abs(hb.x - B.sh.x) / B.sw;
-      const pull = c.easy ? .75 : .6, push = c.easy ? .85 : 1.0;
       st.ha = ha; st.hb = hb;
-      const s = ea < pull && eb > push ? "A" : eb < pull && ea > push ? "B" : null;
+      const lo = c.easy ? .95 : .85, hi = c.easy ? .5 : .6, gapN = c.easy ? .3 : .4;
+      const s = ea < lo && eb > hi && eb - ea > gapN ? "A" : eb < lo && ea > hi && ea - eb > gapN ? "B" : null;
+      const next = st.last === "A" ? "B" : "A";
+      st.ok = next === "A" ? [ea < lo, eb > hi] : [ea > hi, eb < lo];
       if (s && s !== st.last) {
         const first = st.last == null; st.last = s;
         if (!first) { st.cut = c.now; c.sfx("whoosh"); c.rep(mid(ha, hb)); return; }
       }
-      c.hint(st.last == null ? "Jucătorul 1 trage mâna spre el, Jucătorul 2 o întinde!" : st.last === "A" ? "Acum trage Jucătorul 2!" : "Acum trage Jucătorul 1!");
+      c.hint(st.last == null ? "Jucătorul 1 trage mâna spre el, Jucătorul 2 o întinde!" : st.last === "A" ? "Acum trage Jucătorul 2, Jucătorul 1 întinde!" : "Acum trage Jucătorul 1, Jucătorul 2 întinde!");
     },
     draw(ctx, bs, st, c) {
       const [A, B] = bs, fy = floorY(c, bs), mx = (c.toScreen(A.hp).x + c.toScreen(B.hp).x) / 2;
@@ -2003,16 +2023,18 @@ const EX = {
     fig: { h: [50, 40], n: [50, 52], hip: [50, 80], le: [40, 58], lh: [32, 70], re: [60, 58], rh: [68, 70], lk: [36, 90], lf: [42, 110], rk: [64, 90], rf: [58, 110] },
     fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [38, 22], lh: [30, 8], re: [62, 22], rh: [70, 8], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
     figExtra: `<path d="M8 112l84-14" stroke="#8b5cf6" stroke-width="5"/><path d="M44 116l6-12 6 12z" fill="#5b33b8"/>`,
-    target: c => c.reps * 2,
+    target: c => c.reps,
     update(bs, st, c) {
       const [A, B] = bs;
-      if (!allVis(bs, ["lh", "rh", "lk", "rk"])) { c.hint("Să vă văd pe amândoi, și picioarele."); return; }
+      if (!allVis(bs, ["lh", "rh"])) { c.hint("Să vă văd pe amândoi, cu tot cu picioare."); return; }
       const sa = squatOf(st, 0, A, c), sb = squatOf(st, 1, B, c);
       st.sa = sa; st.sb = sb;
-      const s = sa === "down" && sb === "up" ? "A" : sb === "down" && sa === "up" ? "B" : null;
+      const s = sa === "down" && sb !== "down" ? "A" : sb === "down" && sa !== "down" ? "B" : null;
       if (s) st.side = s;
+      const next = st.last === "A" ? "B" : st.last === "B" ? "A" : null;
+      st.ok = next === "A" ? [sa === "down", sb !== "down"] : next === "B" ? [sa !== "down", sb === "down"] : [sa === "down" || sb === "down", sa === "down" || sb === "down"];
       if (s && s !== st.last) { st.last = s; st.hit = c.now; c.sfx("bell"); c.rep(s === "A" ? A.hp : B.hp); return; }
-      c.hint(sa === "down" && sb === "down" ? "Doar unul jos! Celălalt stă sus." : st.last === "A" ? "Acum Jucătorul 2 jos, Jucătorul 1 sus!" : "Jucătorul 1 se lasă jos, Jucătorul 2 stă sus!");
+      c.hint(sa === "down" && sb === "down" ? "Doar unul jos! Celălalt stă sus." : st.last === "A" ? "Acum Jucătorul 2 jos, Jucătorul 1 sus!" : st.last === "B" ? "Acum Jucătorul 1 jos, Jucătorul 2 sus!" : "Unul dintre voi se lasă jos, celălalt stă sus!");
     },
     draw(ctx, bs, st, c) {
       const [A, B] = bs, fy = floorY(c, bs), xa = c.toScreen(A.hp).x, xb = c.toScreen(B.hp).x, mx = (xa + xb) / 2;
@@ -2046,12 +2068,15 @@ const EX = {
     target: c => c.reps,
     update(bs, st, c) {
       const [A, B] = bs;
-      if (!allVis(bs, ["lh", "rh", "lk", "rk"])) { c.hint("Să vă văd pe amândoi, și picioarele."); return; }
+      if (!allVis(bs, ["lh", "rh"])) { c.hint("Să vă văd pe amândoi, cu tot cu picioare."); return; }
       const sa = squatOf(st, 0, A, c), sb = squatOf(st, 1, B, c);
-      st.sa = sa; st.sb = sb;
-      if (sa === "down" && sb === "down") st.armed = true;
-      if (st.armed && sa === "up" && sb === "up") { st.armed = false; st.pump = c.now; c.sfx("whoosh"); c.rep(mid(A.sh, B.sh)); return; }
-      c.hint(st.armed ? "Sus amândoi!" : sa === "down" && sb !== "down" ? "Jucătorul 2, jos și tu! Pompați împreună!" : sb === "down" && sa !== "down" ? "Jucătorul 1, jos și tu! Pompați împreună!" : "Jos amândoi, deodată!");
+      st.sa = sa; st.sb = sb; st.pumpT = st.pumpT || 0;
+      if (sa === "down") st.dA = c.now; if (sb === "down") st.dB = c.now;
+      const gotA = (st.dA || 0) > st.pumpT, gotB = (st.dB || 0) > st.pumpT, win = c.easy ? 2500 : 1600;
+      st.ok = [gotA, gotB];
+      if (gotA && gotB && Math.abs(st.dA - st.dB) < win && sa !== "down" && sb !== "down") { st.pumpT = st.pump = c.now; c.sfx("whoosh"); c.rep(mid(A.sh, B.sh)); return; }
+      if (gotA && gotB && Math.abs(st.dA - st.dB) >= win) { st.pumpT = c.now; c.miss("Împreună! Jos amândoi deodată."); return; }
+      c.hint(gotA && gotB ? "Sus amândoi!" : gotA ? "Jucătorul 2, jos și tu! Pompați împreună!" : gotB ? "Jucătorul 1, jos și tu! Pompați împreună!" : "Jos amândoi, deodată!");
     },
     draw(ctx, bs, st, c) {
       const [A, B] = bs, fy = floorY(c, bs), xa = c.toScreen(A.hp).x, xb = c.toScreen(B.hp).x, mx = (xa + xb) / 2;
@@ -2081,14 +2106,18 @@ const EX = {
     fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [40, 44], lh: [26, 58], re: [56, 46], rh: [30, 62], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
     fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [40, 44], lh: [26, 58], re: [56, 46], rh: [30, 62], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
     figExtra: `<path d="M4 100h92l-10 14H14z" fill="#a0703c"/><path d="M0 116h100" stroke="#5ec8ff" stroke-width="5"/>`,
-    target: c => c.reps * 2,
+    target: c => c.reps,
     update(bs, st, c) {
       const [A, B] = bs;
       if (!allVis(bs, ["lw", "rw"])) { c.hint("Să vă văd bine mâinile la amândoi."); return; }
-      const th = c.easy ? .5 : .7, side = b => { const off = (mid(b.lw, b.rw).x - b.hp.x) / b.sw; return off > th ? 1 : off < -th ? -1 : 0; };
+      const th = c.easy ? .35 : .45, side = b => { const off = (mid(b.lw, b.rw).x - b.hp.x) / b.sw; return off > th ? 1 : off < -th ? -1 : 0; };
       const a = side(A), b = side(B); st.a = a; st.b = b;
-      if (a && a === b && a !== st.last) { st.last = a; st.stroke = c.now; c.sfx("whoosh"); c.rep(mid(A.sh, B.sh)); return; }
-      c.hint(a && b && a !== b ? "Vâsliți în ACEEAȘI parte!" : a && !b ? "Jucătorul 2, vâslește și tu!" : b && !a ? "Jucătorul 1, vâslește și tu!" : st.last ? "Acum vâsliți amândoi în cealaltă parte!" : "Mâinile împreună într-o parte, amândoi deodată!");
+      if (a && a !== st.last) st.pa = { s: a, t: c.now };
+      if (b && b !== st.last) st.pb = { s: b, t: c.now };
+      const fresh = q => q && q.s !== st.last && c.now - q.t < (c.easy ? 1500 : 1000);
+      st.ok = [fresh(st.pa), fresh(st.pb)];
+      if (fresh(st.pa) && fresh(st.pb) && st.pa.s === st.pb.s) { st.last = st.pa.s; st.stroke = c.now; c.sfx("whoosh"); c.rep(mid(A.sh, B.sh)); return; }
+      c.hint(a && b && a !== b ? "Vâsliți în ACEEAȘI parte!" : st.ok[0] && !st.ok[1] ? "Jucătorul 2, vâslește și tu!" : st.ok[1] && !st.ok[0] ? "Jucătorul 1, vâslește și tu!" : st.last ? "Acum vâsliți amândoi în cealaltă parte!" : "Mâinile împreună într-o parte, amândoi deodată!");
     },
     draw(ctx, bs, st, c) {
       const [A, B] = bs, fy = floorY(c, bs), xa = c.toScreen(A.hp).x, xb = c.toScreen(B.hp).x;
@@ -2557,7 +2586,8 @@ const isDuo = () => seriesId === "doi";
 async function startWorkout(sid, list, btn) {
   if (!(await startCamera(btn))) return;
   seriesId = sid; plan = list; idx = 0; duoSm = [null, null]; bodies = []; smooth = null; body = null;
-  if (landmarker) try { await landmarker.setOptions({ numPoses: isDuo() ? 2 : 1 }); } catch {}
+  const conf = isDuo() ? .35 : .5;
+  if (landmarker) try { await landmarker.setOptions({ numPoses: isDuo() ? 2 : 1, minPoseDetectionConfidence: conf, minPosePresenceConfidence: conf, minTrackingConfidence: conf }); } catch {}
   session = { date: new Date().toISOString(), start: performance.now(), items: [], stars: 0, series: sid, active: 0 }; exActive = 0; $("timer").textContent = "⏱ 0:00";
   show("stage"); $("hud").hidden = true; $("coach").hidden = true; $("coachSvg").innerHTML = boboSVG(); renderDots();
   fx.clearAll(); setPhase("check");
@@ -2574,7 +2604,7 @@ function setPhase(p) {
   if (p === "check") {
     okSince = 0;
     if (isDuo()) {
-      msg(`<h2>Să vă văd pe amândoi!</h2><p>Stați unul lângă altul, la un braț distanță, și faceți pași înapoi până vă vedeți amândoi întregi.</p><div class="parts" id="parts"></div>`);
+      msg(`<h2>Să vă văd pe amândoi!</h2><p>Stați unul lângă altul, la un braț distanță, și faceți pași înapoi până vă vedeți amândoi, de la cap la genunchi.</p><div class="parts" id="parts"></div>`);
       speak("Salut! Stați unul lângă altul și faceți pași înapoi, să vă văd pe amândoi întregi.");
     } else {
       msg(`<h2>Stai să te văd tot!</h2><p>Fă câțiva pași înapoi până se vede tot corpul, de la cap la picioare.</p><div class="parts" id="parts"></div>`);
@@ -2714,12 +2744,12 @@ function handleDuo(list, now) {
       if (!duoSm[i]) duoSm[i] = lm.map(p => ({ ...p }));
       else lm.forEach((p, j) => { const q = duoSm[i][j]; q.x += (p.x - q.x) * .55; q.y += (p.y - q.y) * .55; q.visibility = p.visibility ?? 1; });
       duoT[i] = now;
-    } else if (now - duoT[i] > 600) duoSm[i] = null;
+    } else if (now - duoT[i] > 900) duoSm[i] = null;
   }
   bodies = duoSm[0] && duoSm[1] ? duoSm.map(makeBody) : [];
   smooth = duoSm[0] || duoSm[1]; body = smooth ? makeBody(smooth) : null;
   if (phase === "check") {
-    const full = q => q && PARTS.every(([, ids]) => ids.every(i => (q[i].visibility ?? 1) > VIS)), el = $("parts");
+    const full = q => q && PARTS.slice(0, 5).every(([, ids]) => ids.every(i => (q[i].visibility ?? 1) > DVIS)), el = $("parts");
     const html = [0, 1].map(i => `<span class="${full(duoSm[i]) ? "ok" : ""}">Jucătorul ${i + 1}</span>`).join("")
       + (now - phaseAt > 8000 ? `<p style="width:100%;margin-top:10px"><button id="anyway">Continuă oricum</button></p>` : "");
     if (el && el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; const any = $("anyway"); if (any) any.onclick = () => setPhase("intro"); }
@@ -2765,7 +2795,7 @@ function loop(now) {
   ctx.fillStyle = "#7cc4ff"; ctx.fillRect(0, 0, W, H);
   if (video.readyState >= 2) { ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, ox, oy, VW * scale, VH * scale); ctx.restore(); }
   if (isDuo()) {
-    if (phase === "go" && ex && bodies.length === 2) ex.draw(ctx, bodies, st, ctl);
+    if (phase === "go" && ex && bodies.length === 2) { ex.draw(ctx, bodies, st, ctl); if (st.ok) drawDuoStatus(ctx, ctl, st.ok); }
     duoSm.forEach((q, i) => { if (q) drawSkel(q, makeBody(q), PC[i], i); });
   } else if (body && smooth) {
     drawSkel(smooth, body, ex && phase === "go" ? ex.color : "#ff8a3d", -1);
