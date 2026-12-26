@@ -24,3 +24,9 @@ A doua serie, **Spate drept**, conține exerciții de postură și întărire fo
 A treia serie, **Mușchi puternici**, lucrează grupele de mușchi mai puțin folosite în celelalte: Girafa (gambe), Genunchi și palmă (abdomen), Halterofilul (umeri și triceps), Avionul (umeri și spate), Gongul (fesieri și exteriorul coapselor) și Patinatorul (fandări laterale).
 
 A patra serie, **Campionii sportului**, are jocuri inspirate din sporturi: Baschet, Înotătorul, Schiorul, Tenisul, Karate și Voleiul.
+
+A cincea serie, **Dans**, se face pe muzică generată direct în browser: Bate palma, Robotul, Disco, Pasul lateral, Statuile muzicale și Oglinda. Când o mișcare cade pe ritm, Bobo strigă „În ritm!”.
+
+Din bara de jos, sau din panoul pentru părinți, se pot ascunde liniile de pe corp și punctele de pe mâini și picioare.
+
+Obiectele din joc (buștean, scândură, tobă, gong, clopoțel, baloane, mingi, măr, țintă, monedă, cristal, bulgăre) sunt modelate și randate în Blender și stau în `miscare/img/`. Dacă o imagine nu se încarcă, jocul folosește desenul simplu de rezervă.
