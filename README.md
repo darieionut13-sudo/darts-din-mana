@@ -14,3 +14,7 @@ Joc de darts în browser, controlat cu mâinile prin camera web.
 Camera merge doar pe o adresă `https://` (de exemplu GitHub Pages) sau pe `localhost`.
 
 `cub.html` este prima versiune: un cub pe care îl apuci, rotești și arunci.
+
+## Mișcare cu Bobo (`miscare/`)
+
+Antrenament de mișcare pentru copii: camera urmărește tot corpul (MediaPipe Pose Landmarker) și numără repetările la 5 exerciții (Prinde stelele, Broscuța, Copacul, Morișca, Steluța). Are setări și jurnal pentru părinți. Nu înlocuiește kinetoterapeutul.
