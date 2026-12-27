@@ -764,15 +764,22 @@ function drawFig(ctx, p, cx, cy, size, color) {
   }
   ctx.fillStyle = color; ctx.beginPath(); ctx.arc(X(p.h), Y(p.h), 10 * k, 0, 7); ctx.fill(); ctx.restore();
 }
-function drawPoseCard(ctx, c, fig, label, prog, color) {
+function drawPoseCard(ctx, c, fig, label, prog, color, opt = {}) {
   const w = Math.min(190, c.W * .3), h = w * 1.35, x = c.W - w - 20, y = Math.max(140, c.H * .5 - h / 2);
   ctx.save(); glow(ctx, "rgba(0,0,0,.25)", 16);
   const g = ctx.createLinearGradient(x, y, x + w, y + h); g.addColorStop(0, "#ffffff"); g.addColorStop(1, "#e9f2ff");
   ctx.fillStyle = g; roundRect(ctx, x, y, w, h, 22); ctx.fill(); ctx.shadowBlur = 0;
   ctx.strokeStyle = color; ctx.lineWidth = 5; roundRect(ctx, x + 6, y + 6, w - 12, h - 12, 18); ctx.stroke();
-  drawFig(ctx, fig, x + w / 2, y + h * .45, w * .8, color);
-  ctx.fillStyle = "#1d2a44"; ctx.font = `800 ${Math.max(15, w * .11)}px "Baloo 2",sans-serif`; ctx.textAlign = "center"; ctx.fillText(label, x + w / 2, y + h - 26);
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  if (opt.big) { ctx.fillStyle = "rgba(29,42,68,.08)"; ctx.font = `800 ${w * .9}px "Baloo 2",sans-serif`; ctx.fillText(opt.big, x + w / 2, y + h * .47); }
+  if (fig) drawFig(ctx, fig, x + w / 2, y + h * .45, w * .8, color);
+  else { ctx.fillStyle = color; ctx.font = `800 ${w * .6}px "Baloo 2",sans-serif`; ctx.fillText("?", x + w / 2, y + h * .45); }
+  ctx.textBaseline = "alphabetic";
+  ctx.fillStyle = "#1d2a44"; ctx.font = `800 ${Math.max(15, w * .11)}px "Baloo 2",sans-serif`; ctx.fillText(label, x + w / 2, y + h - 26);
   if (prog > 0) { ctx.fillStyle = "#e3ebf5"; roundRect(ctx, x + 18, y + h - 16, w - 36, 8, 4); ctx.fill(); ctx.fillStyle = color; roundRect(ctx, x + 18, y + h - 16, (w - 36) * Math.min(1, prog), 8, 4); ctx.fill(); }
+  if (opt.timeK != null) { const k = Math.max(0, Math.min(1, opt.timeK)); ctx.fillStyle = "#e3ebf5"; roundRect(ctx, x + 18, y + 14, w - 36, 10, 5); ctx.fill(); ctx.fillStyle = k > .35 ? "#20b26b" : "#ff5b5b"; roundRect(ctx, x + 18, y + 14, (w - 36) * k, 10, 5); ctx.fill(); }
+  if (opt.top && opt.top.trim()) { ctx.font = `800 ${Math.max(16, w * .12)}px "Baloo 2",sans-serif`; const tw = ctx.measureText(opt.top).width + 28; ctx.fillStyle = color; roundRect(ctx, x + w / 2 - tw / 2, y - 46, tw, 38, 19); ctx.fill(); ctx.fillStyle = "#fff"; ctx.fillText(opt.top, x + w / 2, y - 20); }
+  if (opt.dots) { const [n, k] = opt.dots; for (let i = 0; i < n; i++) { ctx.fillStyle = i < k ? color : "#cfd8e6"; ctx.beginPath(); ctx.arc(x + w / 2 + (i - (n - 1) / 2) * 22, y + h + 18, 7, 0, 7); ctx.fill(); } }
   ctx.restore();
 }
 function drawBeat(ctx, c) {
@@ -806,7 +813,7 @@ const POSES = {
   Y: { label: "Litera Y", fig: { ...LEGS, le: [38, 22], lh: [30, 6], re: [62, 22], rh: [70, 6] }, ok: (b, c) => b.lw.y < b.nose.y && b.rw.y < b.nose.y && Math.abs(b.lw.x - b.sh.x) > .65 * b.sw && Math.abs(b.rw.x - b.sh.x) > .65 * b.sw },
   T: { label: "Litera T", fig: { ...LEGS, le: [34, 34], lh: [16, 34], re: [66, 34], rh: [84, 34] }, ok: (b, c) => [b.lw, b.rw].every(w => Math.abs(w.y - b.sh.y) < .35 * b.torso && Math.abs(w.x - b.sh.x) > 1.05 * b.sw) },
   cap: { label: "Mâinile pe cap", fig: { ...LEGS, le: [34, 26], lh: [45, 16], re: [66, 26], rh: [55, 16] }, ok: (b, c) => [b.lw, b.rw].every(w => w.y < b.nose.y + .15 * b.torso && w.y > b.nose.y - .6 * b.torso && Math.abs(w.x - b.nose.x) < .85 * b.sw) },
-  sold: { label: "Mâinile în șolduri", fig: { ...LEGS, le: [34, 48], lh: [43, 64], re: [66, 48], rh: [57, 64] }, ok: (b, c) => dist(b.lw, b.lh) < (c.easy ? .8 : .6) * b.sw && dist(b.rw, b.rh) < (c.easy ? .8 : .6) * b.sw },
+  sold: { label: "Mâinile în șolduri", fig: { ...LEGS, le: [34, 48], lh: [43, 64], re: [66, 48], rh: [57, 64] }, ok: (b, c) => dist(b.lw, b.lh) < (c.easy ? .8 : .6) * b.sw && dist(b.rw, b.rh) < (c.easy ? .8 : .6) * b.sw && Math.abs(b.le.x - b.ls.x) > .35 * b.sw && Math.abs(b.re.x - b.rs.x) > .35 * b.sw },
   stang: { label: "Brațul stâng sus", fig: { ...LEGS, le: [42, 22], lh: [40, 6], re: [60, 48], rh: [62, 62] }, ok: (b, c) => b.lw.y < b.nose.y && b.rw.y > b.sh.y + .2 * b.torso },
   drept: { label: "Brațul drept sus", fig: { ...LEGS, le: [40, 48], lh: [38, 62], re: [58, 22], rh: [60, 6] }, ok: (b, c) => b.rw.y < b.nose.y && b.lw.y > b.sh.y + .2 * b.torso },
   stea: { label: "Steaua", fig: { ...LEGS, le: [38, 22], lh: [30, 6], re: [62, 22], rh: [70, 6], lk: [38, 88], lf: [28, 110], rk: [62, 88], rf: [72, 110] }, ok: (b, c) => POSES.Y.ok(b, c) && (c.easy || dist(b.la, b.ra) > 1.3 * b.sw) },
@@ -814,6 +821,111 @@ const POSES = {
     ok: (b, c) => Math.min(b.lk.v, b.rk.v, b.la.v, b.ra.v) > .4 && (angle(b.lh, b.lk, b.la) + angle(b.rh, b.rk, b.ra)) / 2 < (c.easy ? 155 : 140) },
 };
 const armOut = (b, s, e) => Math.abs(e.y - s.y) < .45 * b.sw && Math.abs(e.x - s.x) > .45 * b.sw;
+// ---------- Seria „Oglinda”: poze noi și jocuri ----------
+const wUp = (b, w) => w.y < b.nose.y;
+const wOut = (b, w, c) => Math.abs(w.y - b.sh.y) < (c.easy ? .5 : .4) * b.torso && Math.abs(w.x - b.sh.x) > (c.easy ? .9 : 1.05) * b.sw;
+const feetOk = b => Math.min(b.la.v, b.ra.v) > .4;
+const footUp = (b, c) => feetOk(b) && Math.abs(b.la.y - b.ra.y) > (c.easy ? .15 : .25) * b.torso;
+const handsTopClose = (b, c) => wUp(b, b.lw) && wUp(b, b.rw) && dist(b.lw, b.rw) < (c.easy ? 1.3 : 1.0) * b.sw;
+const elbowsWide = b => Math.abs(b.le.x - b.re.x) > 1.6 * b.sw;
+const squatOk = (b, c) => Math.min(b.lk.v, b.rk.v, b.la.v, b.ra.v) > .4 && (angle(b.lh, b.lk, b.la) + angle(b.rh, b.rk, b.ra)) / 2 < (c.easy ? 155 : 140);
+const FL = { lk: [45, 88], lf: [44, 110], rk: [62, 80], rf: [54, 90], hip: [50, 66], n: [50, 34], h: [50, 22] };
+const SQ = { h: [50, 40], n: [50, 52], hip: [50, 80], lk: [36, 90], lf: [42, 110], rk: [64, 90], rf: [58, 110] };
+Object.assign(POSES, {
+  I: { label: "Litera I", big: "I", fig: { ...LEGS, le: [46, 20], lh: [47, 4], re: [54, 20], rh: [53, 4] }, ok: (b, c) => handsTopClose(b, c) && !elbowsWide(b) },
+  X: { label: "Litera X", big: "X", fig: POSES.stea.fig, ok: (b, c) => POSES.stea.ok(b, c) },
+  Lit: { label: "Litera L", big: "L", fig: { ...LEGS, le: [42, 20], lh: [41, 4], re: [66, 34], rh: [84, 34] }, ok: (b, c) => (wUp(b, b.lw) && wOut(b, b.rw, c)) || (wUp(b, b.rw) && wOut(b, b.lw, c)) },
+  A: { label: "Litera A", big: "A", fig: { ...LEGS, le: [40, 18], lh: [48, 4], re: [60, 18], rh: [52, 4], lk: [40, 88], lf: [30, 110], rk: [60, 88], rf: [70, 110] }, ok: (b, c) => handsTopClose(b, c) && (c.easy || (feetOk(b) && dist(b.la, b.ra) > 1.2 * b.sw)) },
+  O: { label: "Litera O", big: "O", fig: { ...LEGS, le: [32, 18], lh: [46, 4], re: [68, 18], rh: [54, 4] }, ok: (b, c) => handsTopClose(b, c) && elbowsWide(b) },
+  flamingo: { label: "Flamingo", fig: { ...FL, le: [34, 48], lh: [43, 64], re: [66, 48], rh: [57, 64] }, ok: (b, c) => footUp(b, c) },
+  girafa: { label: "Girafa", fig: { ...LEGS, le: [46, 20], lh: [47, 4], re: [54, 20], rh: [53, 4] }, ok: (b, c) => handsTopClose(b, c) },
+  broasca: { label: "Broasca", fig: { ...SQ, le: [40, 64], lh: [44, 104], re: [60, 64], rh: [56, 104] }, ok: (b, c) => squatOk(b, c) && b.lw.y > b.hp.y && b.rw.y > b.hp.y },
+  crab: { label: "Crabul", fig: { ...SQ, le: [34, 54], lh: [18, 44], re: [66, 54], rh: [82, 44] }, ok: (b, c) => squatOk(b, c) && [b.lw, b.rw].every(w => Math.abs(w.x - b.sh.x) > .9 * b.sw) },
+  pasare: { label: "Pasărea", fig: POSES.Y.fig, ok: (b, c) => POSES.Y.ok(b, c) },
+  fluture: { label: "Fluturele", fig: { ...LEGS, le: [28, 30], lh: [40, 30], re: [72, 30], rh: [60, 30] }, ok: (b, c) => dist(b.lw, b.ls) < (c.easy ? .8 : .6) * b.sw && dist(b.rw, b.rs) < (c.easy ? .8 : .6) * b.sw },
+  muschi: { label: "Mușchi de fier", fig: { ...LEGS, le: [26, 34], lh: [28, 16], re: [74, 34], rh: [72, 16] }, ok: (b, c) => armOut(b, b.ls, b.le) && armOut(b, b.rs, b.re) && b.lw.y < b.le.y - .2 * b.sw && b.rw.y < b.re.y - .2 * b.sw },
+  zbor: { label: "Super-zbor", fig: { ...LEGS, le: [42, 20], lh: [34, 4], re: [60, 48], rh: [57, 64] }, ok: (b, c) => (b.lw.y < b.nose.y && dist(b.rw, b.rh) < .8 * b.sw) || (b.rw.y < b.nose.y && dist(b.lw, b.lh) < .8 * b.sw) },
+  arcas: { label: "Arcașul", fig: { ...LEGS, le: [34, 34], lh: [16, 34], re: [56, 38], rh: [46, 34] }, ok: (b, c) => (wOut(b, b.lw, c) && Math.abs(b.rw.x - b.sh.x) < .6 * b.sw && Math.abs(b.rw.y - b.sh.y) < .5 * b.torso) || (wOut(b, b.rw, c) && Math.abs(b.lw.x - b.sh.x) < .6 * b.sw && Math.abs(b.lw.y - b.sh.y) < .5 * b.torso) },
+  ninja: { label: "Ninja", fig: { ...SQ, le: [42, 40], lh: [40, 20], re: [60, 62], rh: [64, 74] }, ok: (b, c) => squatOk(b, c) && (b.lw.y < b.nose.y || b.rw.y < b.nose.y) },
+  robotP: { label: "Robotul", fig: { ...LEGS, le: [30, 34], lh: [30, 18], re: [70, 34], rh: [70, 50] }, ok: (b, c) => armOut(b, b.ls, b.le) && armOut(b, b.rs, b.re) && Math.abs(b.lw.y - b.rw.y) > .5 * b.sw },
+});
+const pickPose = (deck, prev) => { const d = deck.filter(k => k !== prev); return d[(Math.random() * d.length) | 0]; };
+function holdPose(st, b, c, key) {
+  const ok = POSES[key].ok(b, c), need = c.easy ? .4 : .55;
+  st.t = ok ? (st.t || 0) + c.dt : Math.max(0, (st.t || 0) - c.dt * 2);
+  st.prog = st.t / need;
+  if (st.t >= need) { st.t = 0; st.prog = 0; return true; }
+  return false;
+}
+function mirrorEx(o) {
+  const base = { color: o.color, bg: o.bg, short: o.short, how: o.how, benefit: o.benefit, name: o.name, fig: o.fig, figExtra: `<rect x="2" y="2" width="96" height="116" rx="10" fill="none" stroke="${o.color}" stroke-width="3"/>` + (o.figExtra || "") };
+  const deck = o.deck, col = o.color;
+  if (o.mode === "classic" || o.mode === "timed") return {
+    ...base, target: c => c.reps,
+    update(b, st, c) {
+      if (!st.pose) { st.pose = pickPose(deck, st.prev); st.t = 0; st.born = c.now; st.limit = o.mode === "timed" ? Math.max(1800, (c.easy ? 5500 : 4000) - 220 * c.count) : 0; }
+      if (st.limit && c.now - st.born > st.limit) { st.prev = st.pose; st.pose = null; c.miss("Prea târziu! Încă una!"); return; }
+      if (holdPose(st, b, c, st.pose)) { st.prev = st.pose; st.pose = null; st.hit = c.now; c.sfx("bell"); c.rep(b.sh); return; }
+      c.hint(`Fă ca în oglindă: ${POSES[st.pose].label}!`);
+    },
+    draw(ctx, b, st, c) {
+      if (st.pose) { const P = POSES[st.pose]; drawPoseCard(ctx, c, P.fig, P.label, st.prog || 0, col, { big: P.big, timeK: st.limit ? 1 - (c.now - st.born) / st.limit : null }); }
+      if (c.now - (st.hit || 0) < 450) drawBanner(ctx, c, o.mode === "timed" ? "Rapid!" : "Exact!", col);
+    },
+  };
+  if (o.mode === "memory") return {
+    ...base, target: c => Math.max(3, Math.ceil(c.reps / 2)),
+    update(b, st, c) {
+      const dur = c.easy ? 2200 : 1700;
+      if (!st.seq) {
+        const n = c.count < 2 ? 2 : 3; st.seq = []; let prev = st.lastP;
+        for (let i = 0; i < n; i++) { prev = pickPose(deck, prev); st.seq.push(prev); }
+        st.mode = "show"; st.si = 0; st.until = c.now + dur; st.step = 0; st.t = 0; speak("Ține minte!");
+      }
+      if (st.mode === "show") {
+        if (c.now > st.until) { st.si++; st.until = c.now + dur; if (st.si >= st.seq.length) { st.mode = "do"; st.stuck = c.now; speak("Acum tu!"); } }
+        c.hint(`Ține minte! Poza ${Math.min(st.si + 1, st.seq.length)} din ${st.seq.length}`); return;
+      }
+      if (c.now - st.stuck > 7000) { st.peek = c.now; st.stuck = c.now; }
+      if (holdPose(st, b, c, st.seq[st.step])) {
+        st.step++; st.stuck = c.now; st.hit = c.now; c.sfx("pop");
+        if (st.step >= st.seq.length) { st.lastP = st.seq[st.seq.length - 1]; st.seq = null; st.win = c.now; c.sfx("bell"); c.rep(b.sh); return; }
+      }
+      c.hint(`Acum tu! Poza ${st.step + 1} din ${st.seq.length}, din memorie.`);
+    },
+    draw(ctx, b, st, c) {
+      if (!st.seq) { if (c.now - (st.win || 0) < 900) drawBanner(ctx, c, "Ce memorie!", col); return; }
+      if (st.mode === "show") { const P = POSES[st.seq[st.si] || st.seq[st.seq.length - 1]]; drawPoseCard(ctx, c, P.fig, P.label, 0, col, { top: `Ține minte! ${Math.min(st.si + 1, st.seq.length)}/${st.seq.length}`, dots: [st.seq.length, st.si] }); return; }
+      const peek = c.now - (st.peek || 0) < 1300, P = POSES[st.seq[st.step]];
+      drawPoseCard(ctx, c, peek ? P.fig : null, peek ? P.label : `Poza ${st.step + 1}`, st.prog || 0, col, { top: peek ? "Te ajut puțin…" : "Acum tu!", dots: [st.seq.length, st.step] });
+      if (c.now - (st.hit || 0) < 400) drawBanner(ctx, c, "Da!", col);
+    },
+  };
+  if (o.mode === "simon") return {
+    ...base, target: c => c.reps,
+    update(b, st, c) {
+      if (!st.pose) {
+        st.pose = pickPose(deck, st.prev); st.says = st.lastNo ? true : Math.random() < .7; st.lastNo = !st.says; st.t = 0; st.born = c.now;
+        const L = POSES[st.pose].label; speak(st.says ? `Bobo spune: ${L}!` : `${L}!`);
+      }
+      const P = POSES[st.pose];
+      if (st.says) {
+        if (holdPose(st, b, c, st.pose)) { st.prev = st.pose; st.pose = null; st.hit = c.now; st.hitTxt = "Exact!"; c.sfx("bell"); c.rep(b.sh); return; }
+        c.hint(`Bobo spune: ${P.label}!`);
+      } else {
+        const ok = P.ok(b, c); st.bad = ok ? (st.bad || 0) + c.dt : 0;
+        if (st.bad > .3) { st.prev = st.pose; st.pose = null; st.bad = 0; c.miss("Hihi! Bobo n-a spus „Bobo spune”!"); return; }
+        if (c.now - st.born > (c.easy ? 2500 : 3000)) { st.prev = st.pose; st.pose = null; st.hit = c.now; st.hitTxt = "Nu te-ai păcălit!"; c.sfx("bell"); c.rep(b.sh); return; }
+        c.hint(`${P.label}!`);
+      }
+    },
+    draw(ctx, b, st, c) {
+      if (st.pose) { const P = POSES[st.pose]; drawPoseCard(ctx, c, P.fig, P.label, st.says ? st.prog || 0 : 0, col, { top: st.says ? "Bobo spune:" : " " }); }
+      if (c.now - (st.hit || 0) < 700) drawBanner(ctx, c, st.hitTxt || "Exact!", col);
+    },
+  };
+}
+
 
 // ---------- Jocuri în doi: ajutoare ----------
 const PC = ["#2f7cf6", "#ff8a3d"];                 // Jucătorul 1 (stânga pe ecran), Jucătorul 2 (dreapta)
@@ -1900,7 +2012,7 @@ const EX = {
     figExtra: `<rect x="2" y="2" width="96" height="116" rx="10" fill="none" stroke="#ff8a3d" stroke-width="3"/>`,
     target: c => c.reps + 2,
     update(b, st, c) {
-      if (!st.pose) { const keys = Object.keys(POSES).filter(k => k !== st.prevPose); st.pose = keys[(Math.random() * keys.length) | 0]; }
+      if (!st.pose) { const keys = ["Y", "T", "cap", "sold", "stang", "drept", "stea", "ghemuit"].filter(k => k !== st.prevPose); st.pose = keys[(Math.random() * keys.length) | 0]; }
       const P = POSES[st.pose], ok = P.ok(b, c);
       st.t = ok ? (st.t || 0) + c.dt : Math.max(0, (st.t || 0) - c.dt * 2);
       const need = c.easy ? .4 : .55;
@@ -1913,6 +2025,42 @@ const EX = {
       if (c.now - (st.hit || 0) < 450) drawBanner(ctx, c, "Exact!", "#ff8a3d");
     },
   },
+
+  // ===== Seria „Oglinda” =====
+  animale: mirrorEx({ mode: "classic", name: "Oglinda animalelor", color: "#20b26b", bg: "#d6f5e5", deck: ["flamingo", "girafa", "broasca", "crab", "pasare", "fluture"],
+    short: "Fă ca animalul din oglindă: flamingo, girafa, broasca, crabul, pasărea, fluturele.",
+    how: "Oglinda animalelor! Uită-te la animalul din oglindă și fă exact ca el.",
+    benefit: "tot corpul, echilibru, imaginație",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [34, 48], lh: [43, 64], re: [66, 48], rh: [57, 64], lk: [45, 88], lf: [44, 110], rk: [62, 80], rf: [54, 90] } }),
+  litere: mirrorEx({ mode: "classic", name: "Alfabetul corpului", color: "#2f7cf6", bg: "#dbeeff", deck: ["I", "T", "Y", "X", "Lit", "A", "O"],
+    short: "Fă litere cu tot corpul: I, T, Y, X, L, A și O.",
+    how: "Alfabetul corpului! Fă cu tot corpul litera din oglindă.",
+    benefit: "umeri, brațe, postură, literele",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [40, 18], lh: [48, 4], re: [60, 18], rh: [52, 4], lk: [40, 88], lf: [30, 110], rk: [60, 88], rf: [70, 110] },
+    figExtra: `<text x="76" y="110" font-size="22" font-weight="800" fill="#2f7cf6">A</text>` }),
+  eroi: mirrorEx({ mode: "classic", name: "Super-eroii", color: "#e3342f", bg: "#ffe0e0", deck: ["muschi", "zbor", "arcas", "ninja", "robotP", "stea"],
+    short: "Pozele super-eroilor: mușchi de fier, super-zbor, arcașul, ninja, robotul și steaua.",
+    how: "Super-eroii! Fă poza de super-erou din oglindă.",
+    benefit: "brațe, umeri, picioare",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [26, 34], lh: [28, 16], re: [74, 34], rh: [72, 16], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] } }),
+  rapida: mirrorEx({ mode: "timed", name: "Oglinda rapidă", color: "#ff8a3d", bg: "#ffe8d6", deck: ["Y", "T", "cap", "sold", "stang", "drept", "stea", "ghemuit", "I", "fluture", "muschi"],
+    short: "Copiază poza înainte să se termine bara. Pozele vin tot mai repede!",
+    how: "Oglinda rapidă! Copiază poza înainte să se golească bara de sus. Pe măsură ce reușești, vin tot mai repede!",
+    benefit: "tot corpul, viteză, atenție",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [38, 22], lh: [30, 6], re: [62, 22], rh: [70, 6], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
+    figExtra: `<rect x="14" y="10" width="72" height="6" rx="3" fill="#20b26b"/>` }),
+  memoria: mirrorEx({ mode: "memory", name: "Oglinda cu memorie", color: "#8b5cf6", bg: "#ece3ff", deck: ["Y", "T", "cap", "sold", "stang", "drept", "ghemuit"],
+    short: "Bobo îți arată 2-3 poze. Ține-le minte și fă-le în aceeași ordine!",
+    how: "Oglinda cu memorie! Uită-te bine la pozele lui Bobo și ține-le minte. Apoi fă-le tu, în aceeași ordine.",
+    benefit: "tot corpul, memorie, concentrare",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [34, 26], lh: [45, 16], re: [66, 26], rh: [55, 16], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
+    figExtra: `<text x="74" y="30" font-size="26" font-weight="800" fill="#8b5cf6">?</text>` }),
+  bobospune: mirrorEx({ mode: "simon", name: "Bobo spune", color: "#e0a400", bg: "#fff3c4", deck: ["Y", "T", "cap", "sold", "stang", "drept", "stea", "ghemuit"],
+    short: "Fă poza doar dacă Bobo spune „Bobo spune”. Altfel, nu te mișca!",
+    how: "Bobo spune! Fă poza doar când auzi „Bobo spune”. Dacă Bobo nu spune asta, nu face poza. Nu te lăsa păcălit!",
+    benefit: "tot corpul, atenție, ascultare",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [34, 34], lh: [16, 34], re: [66, 34], rh: [84, 34], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
+    figExtra: `<text x="50" y="10" text-anchor="middle" font-size="10" font-weight="800" fill="#e0a400">Bobo spune</text>` }),
 
   // ===== Seria „Jocuri în doi”: fiecare jucător cu obiectele lui (bs = [Jucătorul 1, Jucătorul 2]) =====
   turnul: {
@@ -2307,6 +2455,7 @@ const SERIES = {
   zilnic: { name: "Mișcare zilnică", desc: "Jocuri de mișcare pentru tot corpul și exerciții de la ora de sport: spargi baloane, lovești ținte, sari coarda, șutezi mingea, bați toba, sari peste pârâu și te ferești de bulgări.", ids: ["stele", "box", "broscuta", "coarda", "copacul", "fotbal", "gradinar", "toba", "moara", "parau", "eschiva", "steluta"], btn: "" },
   forta: { name: "Mușchi puternici", desc: "Șase jocuri pentru mușchii pe care celelalte îi lucrează mai puțin: gambe, abdomen, umeri, spate, fesieri și coapse.", ids: ["girafa", "palma", "halter", "avion", "gong", "patinator"], btn: "grape" },
   dans: { name: "Dans", desc: "Șase jocuri de dans pe muzică: bați din palme, dansezi ca un robot, disco, pași laterali, statuile muzicale și oglinda.", ids: ["palme", "robot", "disco", "pas", "statuie", "oglinda"], btn: "pink" },
+  oglindaS: { name: "Oglinda", desc: "Jocuri în care copiezi poza din oglindă: animale, litere, super-eroi, pe timp, din memorie și „Bobo spune”.", ids: ["oglinda", "animale", "litere", "eroi", "rapida", "memoria", "bobospune"], btn: "" },
   doi: { name: "Jocuri în doi", desc: "Pentru doi copii (sau copil și părinte), unul lângă altul. Fiecare jucător face mișcarea lui, cu obiectele lui, fără să vă atingeți. Împreună construiți un turn și un pod, aprindeți un foc, plantați o grădină, umflați un balon și vâsliți spre insulă. Niciunul nu poate lua un avans prea mare, așa că terminați împreună.", ids: ["turnul", "podprieteni", "fierastrau", "balansoar", "balon", "barca"], btn: "teal" },
   sport: { name: "Campionii sportului", desc: "Șase jocuri inspirate din sporturi: baschet, înot, schi, tenis, karate și volei.", ids: ["baschet", "inot", "schi", "tenis", "karate", "volei"], btn: "coral" },
   spate: { name: "Spate drept", desc: "Exerciții de postură și de întărire a spatelui, gândite pentru copiii cu scolioză toraco-lombară. Bobo arată pe o nivelă cât de drepți sunt umerii și bazinul.", warn: "Doar cu acordul kinetoterapeutului.", ids: ["statuia", "racheta", "fluturele", "pasarea", "podul", "corectia"], btn: "blue" },
@@ -2372,7 +2521,8 @@ function renderParents() {
   seg($("segHold"), [[5, "5 s"], [8, "8 s"], [10, "10 s"], [15, "15 s"]], cfg.holdSec, v => cfg.holdSec = +v);
   seg($("segHolds"), [[3, "3"], [5, "5"], [8, "8"]], cfg.holds, v => cfg.holds = +v);
   seg($("segSide"), [["", "Nesetat"], ["L", "Spre stânga"], ["R", "Spre dreapta"]], cfg.side, v => cfg.side = v);
-  $("exChecks").innerHTML = Object.values(SERIES).map(s => `<div class="row"><b style="width:100%">${s.name}</b>${s.ids.map(id => `<label class="chk"><input type="checkbox" data-ex="${id}" ${cfg.on[id] ? "checked" : ""}>${EX[id].name}</label>`).join("")}</div>`).join("");
+  const seen = new Set();
+  $("exChecks").innerHTML = Object.values(SERIES).map(s => `<div class="row"><b style="width:100%">${s.name}</b>${s.ids.filter(id => !seen.has(id) && seen.add(id)).map(id => `<label class="chk"><input type="checkbox" data-ex="${id}" ${cfg.on[id] ? "checked" : ""}>${EX[id].name}</label>`).join("")}</div>`).join("");
   const rows = journal.slice(-40).reverse(), tb = $("journal");
   tb.replaceChildren(...(rows.length ? rows.map(j => {
     const tr = document.createElement("tr");
