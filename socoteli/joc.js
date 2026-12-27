@@ -728,7 +728,7 @@ function drawDust(dt) {
 }
 const stageAt = () => { const size = Math.min(H * .36, W * .62, 330); return { x: W / 2, y: H - 76 - size / 2, size }; };
 const pop = t => { t = clamp(t, 0, 1); return 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2; };
-const SHOW_SIGN = 9, HELP = 50;      // secunde: când apare poza semnului, când ajută Bobo
+const SHOW_SIGN = 20, HELP = 61;      // secunde: când apare poza semnului, când ajută Bobo
 const TIPS = [4, 8, 12, 16, 20];
 GAMES.magie = {
   name: "Micul magician", magic: true, color: "#8b5cf6", bg: "#2d2359", target: () => G.SPELLS.length,
@@ -739,12 +739,12 @@ GAMES.magie = {
     if (!st.sp) { st.sp = st.queue.shift(); st.t = st.hold = 0; st.step = 0; st.changed = st.cast = 0; setQ(st.sp.name); ctl.hint(st.sp.clue); speak(`${st.sp.want} ${st.sp.clue}`); }
     const sp = st.sp; st.t += ctl.dt;
     if (st.step === 0 && st.t > SHOW_SIGN) { st.step = 1; speak(sp.how); }
-    if (st.step === 1 && st.t > 24) { st.step = 2; speak(`Uită-te la poză. ${sp.how}`); }
+    if (st.step === 1 && st.t > SHOW_SIGN + 15) { st.step = 2; speak(`Uită-te la poză. ${sp.how}`); }
     ctl.hint(st.step ? sp.how : sp.clue);
     const small = hands.length && Math.max(...hands.map(h => dist(h.p[0], h.p[9]))) < .055 * VW;
     if (st.t > 6 && ctl.now - (st.tip || 0) > 6000) { const t = small ? "Vino mai aproape!" : !hands.length ? "Arată-mi mâinile!" : G.needsTwo(sp.sign) && hands.length < 2 ? "Folosește amândouă mâinile!" : ""; if (t) { ctl.say(t, 2600); st.tip = ctl.now; } }
     if (st.t < 1.5) return;
-    const help = st.t > HELP && hands.length, ok = G.matches(sp.sign, hands, clamp((st.t - 14) / 20, 0, 1)) || (help ? hands : null);
+    const help = st.t > HELP && hands.length, ok = G.matches(sp.sign, hands, clamp((st.t - SHOW_SIGN - 5) / 20, 0, 1)) || (help ? hands : null);
     if (ok) { st.hold += ctl.dt; st.at = { x: ok.reduce((a, h) => a + h.p[9].x, 0) / ok.length, y: ok.reduce((a, h) => a + h.p[9].y, 0) / ok.length }; } else st.hold = Math.max(0, st.hold - ctl.dt * 1.5);
     if (st.hold < db.hold) return;
     st.cast = ctl.now; st.hold = 0; ctl.hint("Abracadabra!"); speak(help ? "Te ajut eu! Abracadabra!" : "Abracadabra!"); [523, 587, 659, 784, 880, 1046, 1174, 1318, 1568].forEach((f, i) => setTimeout(() => tone([f], .22, "sine", 1, .13), i * 110));
