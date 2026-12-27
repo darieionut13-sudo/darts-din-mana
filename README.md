@@ -51,8 +51,10 @@ Obiectele din joc (buștean, scândură, tobă, gong, clopoțel, baloane, mingi,
 
 Joc de socotit pentru copii (4–10 ani), pe același principiu: camera urmărește corpul, iar copilul răspunde cu mâinile și cu sărituri.
 
-- **Pentru cei mici (4–5 ani):** Câte sunt?, Unde sunt mai multe?, Dă-i lui Bobo mere (culegi exact câte cere), Sari și numără, Forme și culori, Ce urmează? (șiruri). Bobo spune totul cu voce și repetă întrebarea; după o greșeală numără împreună cu copilul. Numerele cresc singure: 1–3, 1–5, 1–10.
+- **Pentru cei mici (4–5 ani):** Câte sunt?, Unde sunt mai multe?, Dă-i lui Bobo mere (culegi exact câte cere), Sari și numără, Forme și culori, Ce urmează? (șiruri), Mare sau mic?, A cui e umbra?, Numerele în ordine. Bobo spune totul cu voce și repetă întrebarea; după o greșeală numără împreună cu copilul. Numerele cresc singure: 1–3, 1–5, 1–10.
+- **Pentru cei mari (6–10 ani):** Adunări, Scăderi și Înmulțiri.
 - **Adunări:** Baloanele (ții mâna pe răspuns), Perechile (două numere deodată, cu ambele mâini), Săriturile broscuței (numeri înainte sărind; până la 100, o săritură înseamnă 10).
+- **Scăderi:** Merele mâncate (iei din grămadă și spui câte au rămas), Broscuța dă înapoi (numeri înapoi sărind), Bulgări de zăpadă (lovești răspunsul).
 - **Înmulțiri:** Coșurile cu mere (înmulțirea ca adunare repetată), Toba tablei (numeri din n în n, apoi alegi singur), Ninja înmulțirii (viteză; minutul cronometrat apare după ce copilul știe cel puțin 8 înmulțiri din nivelul lui).
 
 Calculele greșite și cele lente revin mai des. La greșeală, Bobo arată rezultatul cu obiecte și cu un pas de calcul, apoi copilul încearcă din nou. Nivelul crește singur când 80% din calcule sunt știute sau poate fi ales la Pentru părinți, unde se văd și progresul, calculele la care se încurcă și timpul de răspuns. Pot fi mai mulți copii, fiecare cu progresul lui. Totul rămâne pe dispozitiv.

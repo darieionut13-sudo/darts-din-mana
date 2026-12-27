@@ -1,4 +1,4 @@
-import * as M from "./calcule.js?v=3";
+import * as M from "./calcule.js?v=4";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const DEMO = new URLSearchParams(location.search).has("demo");      // pentru teste: corpul vine din window.__lm, fără cameră
@@ -11,7 +11,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v, b.v) });
 
 // ---------- Memorie locală ----------
-const newKid = name => ({ name, stats: {}, addLevel: "auto", tables: [], stars: 0, log: [], best: {}, mic: {}, micLevel: "auto" });
+const newKid = name => ({ name, stats: {}, addLevel: "auto", tables: [], stars: 0, log: [], best: {}, mic: {}, micLevel: "auto", subLevel: "auto", group: "mici" });
 let db = { kids: [newKid("Copilul 1")], cur: 0, voice: true, lines: true, hold: 1, holdV: 2, opts: 3, len: 1 };
 try { const v = JSON.parse(localStorage.getItem("bobo-socoteli")); if (v && v.kids?.length) db = { ...db, ...v, kids: v.kids.map(k => ({ ...newKid(""), ...k })), hold: v.holdV === 2 ? v.hold : (v.hold || .5) * 2, holdV: 2 }; } catch {}
 db.cur = clamp(db.cur | 0, 0, db.kids.length - 1);
@@ -22,7 +22,7 @@ const kid = () => db.kids[db.cur];
 let roVoice = null;
 const pickVoice = () => { try { roVoice = speechSynthesis.getVoices().find(v => /^ro/i.test(v.lang)) || null; } catch {} };
 try { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; } catch {}
-const spoken = t => t.replace(/×/g, " ori ").replace(/\+/g, " plus ").replace(/=/g, " egal ").replace(/\?/g, m => m);
+const spoken = t => t.replace(/×/g, " ori ").replace(/\+/g, " plus ").replace(/−/g, " minus ").replace(/=/g, " egal ").replace(/\?/g, m => m);
 function speak(t) {
   if (!db.voice) return;
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(spoken(t)); u.lang = "ro-RO"; if (roVoice) u.voice = roVoice; u.pitch = 1.15; speechSynthesis.speak(u); } catch {}
@@ -58,7 +58,7 @@ const boboSVG = () => `<ellipse cx="80" cy="150" rx="46" ry="7" fill="#1d2a44" o
   <path d="M24 92q-16-14-8-32M136 92q16-14 8-32" fill="none" stroke="#ff8a3d" stroke-width="12" stroke-linecap="round"/>`;
 const IMG = "../miscare/img/", SPR = {};
 const BAL = ["red", "blue", "green", "purple", "orange", "yellow"];
-[...BAL.map(b => "balloon_" + b), "apple", "drum", "soccer", "tennis", "basketball", "bell", "gem"].forEach(n => { const im = new Image(); im.onload = () => { SPR[n] = im; }; im.src = IMG + n + ".png"; });
+[...BAL.map(b => "balloon_" + b), "apple", "drum", "soccer", "tennis", "basketball", "bell", "gem", "snowball", "log"].forEach(n => { const im = new Image(); im.onload = () => { SPR[n] = im; }; im.src = IMG + n + ".png"; });
 function spr(ctx, n, x, y, w, rot = 0, col = "#ff5b5b") {
   const im = SPR[n]; ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   if (im) { const h = w * im.height / im.width; ctx.drawImage(im, -w / 2, -h / 2, w, h); }
@@ -89,12 +89,18 @@ function explainSVG(f) {
   if (f.op === "x") {
     const s = 24; w = f.b * s + 78; h = f.a * s + 8;
     for (let i = 0; i < f.a; i++) { for (let j = 0; j < f.b; j++) o += `<circle cx="${16 + j * s}" cy="${16 + i * s}" r="9" fill="${i % 2 ? B : A}"/>`; o += `<text x="${w - 8}" y="${23 + i * s}" text-anchor="end" font-size="20" font-weight="700" fill="#1d2a44">${(i + 1) * f.b}</text>`; }
-  } else if (r <= 20) {
+  } else if (f.op === "-" && f.a <= 20) {
+    const s = 34; w = f.a > 10 ? 5 * s * 2 + 34 : 5 * s + 8; h = 2 * s + 8;
+    for (let i = 0; i < (f.a > 10 ? 20 : 10); i++) {
+      const x = 4 + (i % 5) * s + (i > 9 ? 5 * s + 22 : 0) + s / 2, y = 4 + (Math.floor(i / 5) % 2) * s + s / 2;
+      o += `<rect x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}" fill="none" stroke="#c9d6ea" stroke-width="2"/>` + (i < r ? `<circle cx="${x}" cy="${y}" r="12" fill="${A}"/>` : i < f.a ? `<circle cx="${x}" cy="${y}" r="12" fill="#ffd9bf"/><path d="M${x - 8} ${y - 8}l16 16M${x + 8} ${y - 8}l-16 16" stroke="#c93838" stroke-width="4" stroke-linecap="round"/>` : "");
+    }
+  } else if (f.op === "+" && r <= 20) {
     const big = Math.max(f.a, f.b), s = 34; w = r > 10 ? 5 * s * 2 + 34 : 5 * s + 8; h = 2 * s + 8;
     for (let i = 0; i < (r > 10 ? 20 : 10); i++) { const x = 4 + (i % 5) * s + (i > 9 ? 5 * s + 22 : 0), y = 4 + (Math.floor(i / 5) % 2) * s; o += `<rect x="${x}" y="${y}" width="${s}" height="${s}" fill="none" stroke="#c9d6ea" stroke-width="2"/>` + (i < r ? `<circle cx="${x + s / 2}" cy="${y + s / 2}" r="12" fill="${i < big ? A : B}"/>` : ""); }
   } else {
     let x = 6; h = 124; const put = (n, c) => { for (let i = 0; i < Math.floor(n / 10); i++, x += 16) o += `<rect x="${x}" y="4" width="12" height="116" rx="3" fill="${c}"/>` + Array.from({ length: 9 }, (_, j) => `<path d="M${x} ${15.6 + j * 11.6}h12" stroke="#fff" stroke-width="1.5"/>`).join(""); for (let i = 0; i < n % 10; i++) o += `<rect x="${x + (i > 4 ? 15 : 0)}" y="${108 - (i % 5) * 15}" width="12" height="12" rx="3" fill="${c}"/>`; x += n % 10 > 5 ? 32 : n % 10 ? 17 : 0; x += 18; };
-    put(Math.max(f.a, f.b), A); put(Math.min(f.a, f.b), B); w = x;
+    if (f.op === "-") { put(r, A); o += `<g opacity=".4">`; put(f.b, B); o += "</g>"; } else { put(Math.max(f.a, f.b), A); put(Math.min(f.a, f.b), B); } w = x;
   }
   return `<svg viewBox="0 0 ${w} ${h}" width="${Math.min(w * 1.5, 520)}" aria-hidden="true" font-family="'Baloo 2',sans-serif">${o}</svg>`;
 }
@@ -146,16 +152,17 @@ function touch(o, b, mode) {
 }
 
 // ---------- Întrebarea cu variante (folosită de mai multe jocuri) ----------
-const symbol = f => f.op === "+" ? "+" : "×";
+const symbol = f => ({ "+": "+", "-": "−", x: "×" })[f.op];
+const nice = k => k.replace("x", " × ").replace("+", " + ").replace("-", " − ");
 const setQ = html => { if ($("qText").innerHTML !== html) $("qText").innerHTML = html; };
 const showQ = (f, ans) => setQ(`${f.a} ${symbol(f)} ${f.b} = <b class="${ans == null ? "" : "ok"}">${ans ?? "?"}</b>`);
 function nextFact(op, filter, flip = true) {
   const s = session, due = s.retry.findIndex(r => r.op === op && r.at <= s.asked && (!filter || filter(r.f)));
   let f;
   if (due >= 0) f = s.retry.splice(due, 1)[0].f;
-  else { let p = M.pool(op, kid()); if (filter) { const q = p.filter(filter); if (q.length) p = q; } f = M.pick(p, kid().stats, s.recent); }
+  else { let p = M.pool(op, kid()); if (filter) { const q = p.filter(filter); p = q.length ? q : M.pool(op, { ...kid(), addLevel: "20", subLevel: "20" }).filter(filter); if (!p.length) p = M.pool(op, kid()); } f = M.pick(p, kid().stats, s.recent); }
   s.asked++; s.recent = [...s.recent, M.keyOf(op, f.a, f.b)].slice(-4);
-  return flip && Math.random() < .5 ? { op, a: f.b, b: f.a } : { op, a: f.a, b: f.b };
+  return flip && op !== "-" && Math.random() < .5 ? { op, a: f.b, b: f.a } : { op, a: f.a, b: f.b };
 }
 function answer(f, ok, ms = 0) {
   const k = M.keyOf(f.op, f.a, f.b), was = M.known(kid().stats[k]);
@@ -201,7 +208,10 @@ function drawOpts(st, skin) {
     if (o.x == null) continue;
     const s = toScreen(o), r = o.r * scale, age = o.gone ? ctl.now - o.gone : 0;
     if (o.gone && age > 420) continue;
-    if (skin === "apple") {
+    if (skin === "snow") {
+      if (!o.gone) { spr(ctx, "snowball", s.x, s.y, r * 2.1, 0, "#fff"); num(ctx, o.v, s.x, s.y, r * .95, "#1d2a44", "#fff"); }
+      else { ctx.save(); ctx.globalAlpha = 1 - age / 420; ctx.fillStyle = "#fff"; for (let i = 0; i < 12; i++) { const a = i * .52, d = r * (.4 + age / 200); ctx.beginPath(); ctx.arc(s.x + Math.cos(a) * d, s.y + Math.sin(a) * d + age * age * .0004, r * (.26 - (i % 3) * .06), 0, 7); ctx.fill(); } ctx.restore(); }
+    } else if (skin === "apple") {
       if (!o.gone) { spr(ctx, "apple", s.x, s.y - r * .1, r * 2.1); num(ctx, o.v, s.x, s.y + r * .1, r * .95); }
       else for (const d of [-1, 1]) { ctx.save(); ctx.globalAlpha = 1 - age / 420; ctx.translate(s.x + d * age * .12, s.y + age * age * .0009); ctx.rotate(d * age / 600); ctx.beginPath(); ctx.rect(d < 0 ? -r * 2 : 0, -r * 2, r * 2, r * 4); ctx.clip(); spr(ctx, "apple", 0, -r * .1, r * 2.1); ctx.restore(); }
     } else {
@@ -394,7 +404,67 @@ const MICI = {
       drawChoice(st, (o, x, y, r) => drawShape(o, x, y, r));
     },
   },
+  marime: {
+    name: "Mare sau mic?", color: "#c98a00", bg: "#fff0c2",
+    short: "Bobo întreabă care e cel mai mare sau cel mai mic. Ține mâna pe el.",
+    icon: `<image href="${IMG}bell.png" x="40" y="58" width="36" height="39"/><image href="${IMG}bell.png" x="110" y="38" width="56" height="61"/><image href="${IMG}bell.png" x="196" y="12" width="82" height="89"/>`,
+    update(b, st) {
+      if (!st.c) {
+        const [name, w, fem] = any([["apple", "măr"], ["bell", "clopoțel"], ["drum", "tobă", 1], ["soccer", "minge", 1], ["basketball", "minge", 1]]); st.thing = name; st.big = ctl.count < 2 || Math.random() < .5;
+        const z = micOpts() === 3 ? [1, .72, .48] : [1, .5]; setOpts(st, z.map((k, i) => ({ k, ok: st.big ? !i : i === z.length - 1 })));
+        const e = `${fem ? "cea" : "cel"} mai ${st.big ? "mare" : fem ? "mică" : "mic"}`; st.e = e; const t = `Care ${w} e ${e}?`; setQ(t); tell(st, t);
+      }
+      nudge(st, b); const h = choose(st, b, .46); if (!h) return;
+      if (h.ok) { if (st.c.tries === 1) micAnswer(true); ctl.rep(h, `Bravo! E ${st.e}!`); st.wait(2000, () => { st.c = null; }); }
+      else { if (st.c.tries === 1) micAnswer(false); speak(`Mai caută! ${st.told}`); st.wait(2600, () => { st.toldAt = ctl.now; }); }
+    },
+    draw(b, st) { drawChoice(st, (o, x, y, r) => spr(ctx, st.thing, x, y, r * 2 * o.k)); },
+  },
+  umbre: {
+    name: "A cui e umbra?", color: "#5b4bb5", bg: "#e2defa",
+    short: "Privește umbra de jos și găsește obiectul care se potrivește.",
+    icon: `<g transform="translate(76 60)"><ellipse rx="46" ry="46" fill="#fff"/></g><image href="${IMG}bell.png" x="50" y="32" width="52" height="56" style="filter:brightness(0) opacity(.75)"/><image href="${IMG}bell.png" x="150" y="32" width="52" height="56"/><image href="${IMG}apple.png" x="222" y="32" width="52" height="57"/>`,
+    update(b, st) {
+      if (!st.c) { const L = M.shuffle(Object.keys(SHADOWS)); if (L[0] === st.t) L.reverse(); st.t = L[0]; st.solved = false; setOpts(st, L.slice(0, micOpts()).map(v => ({ v, ok: v === st.t }))); setQ("A cui e umbra?"); tell(st, "A cui e umbra?"); }
+      nudge(st, b); const h = choose(st, b, .46); if (!h) return;
+      if (h.ok) { if (st.c.tries === 1) micAnswer(true); st.solved = true; ctl.rep(h, `Bravo! E ${SHADOWS[st.t]}!`); st.wait(2200, () => { st.c = null; }); }
+      else { if (st.c.tries === 1) micAnswer(false); speak(`Acesta e ${SHADOWS[h.v]}. ${st.told}`); st.wait(3000, () => { st.toldAt = ctl.now; }); }
+    },
+    draw(b, st) {
+      if (!st.c) return; const h = Math.min(170, H * .24), a = band(h); fit(st.t, a.x, a.y, h * .84, !st.solved);
+      drawChoice(st, (o, x, y, r) => { pad(ctx, x, y, r, "rgba(255,255,255,.94)", "#5b4bb5"); fit(o.v, x, y, r * 1.45); });
+    },
+  },
+  ordine: {
+    name: "Numerele în ordine", color: "#e23b3b", bg: "#ffdede",
+    short: "Sparge baloanele pe rând, de la numărul cel mai mic la cel mai mare.",
+    icon: `<image href="${IMG}balloon_red.png" x="34" y="34" width="56" height="71"/><image href="${IMG}balloon_yellow.png" x="125" y="22" width="56" height="71"/><image href="${IMG}balloon_green.png" x="216" y="10" width="56" height="71"/><g class="n" font-size="32"><text x="62" y="73">1</text><text x="153" y="61">2</text><text x="244" y="49">3</text></g>`,
+    update(b, st) {
+      if (!st.list) {
+        const max = M.micMax(kid()), n = max === 3 ? 3 : 4, from = 1 + ((Math.random() * (max - n + 1)) | 0); st.from = from; st.want = from; st.end = from + n - 1; st.bad = false;
+        st.list = Array.from({ length: n }, (_, i) => ({ v: from + i, col: BAL[(i + ctl.count) % 5] })); st.spots = M.shuffle(SPOTS[n]); setQ("Pe rând!"); tell(st, `Sparge baloanele pe rând. Începe cu ${from}!`);
+      }
+      nudge(st, b); place(st, b, st.spots, .4).forEach((p, i) => Object.assign(st.list[i], p));
+      const h = st.list.find(o => !o.gone && touch(o, b)); if (!h) return;
+      if (h.v !== st.want) { st.bad = st.help = true; h.armed = false; h.t = 0; SFX.bad(); speak(`Acesta e ${h.v}. Caută ${st.want}!`); st.told = `Caută ${st.want}!`; st.wait(2200, () => { st.toldAt = ctl.now; }); return; }
+      h.gone = ctl.now; st.help = false; SFX.pop(); const p = toScreen(h); burst(p.x, p.y, 12); st.want++; st.toldAt = ctl.now; st.told = `Ce urmează după ${h.v}?`;
+      if (h.v < st.end) speak(String(h.v)); else { micAnswer(!st.bad); ctl.rep(h, `${h.v}! Bravo!`); st.wait(2000, () => { st.list = null; }); }
+    },
+    draw(b, st) {
+      if (!st.list) return; const n = st.list.length, a = band(Math.min(110, H * .16)), d = Math.min(100, a.w / (n + .5));
+      for (let i = 0; i < n; i++) { const x = a.x + (i - (n - 1) / 2) * d, v = st.from + i, on = v < st.want; pad(ctx, x, a.y, d * .38, on ? "#147a48" : "#dfe6f0", "#fff"); if (on) num(ctx, v, x, a.y, d * .5, "#fff", null); }
+      for (const o of st.list) { if (o.x == null) continue; const age = o.gone ? ctl.now - o.gone : 0; if (o.gone) continue; const s = toScreen(o), r = o.r * scale * (st.help && o.v === st.want ? 1 + .08 * Math.sin(ctl.now / 160) : 1); spr(ctx, "balloon_" + o.col, s.x, s.y + r * .1, r * 1.9); num(ctx, o.v, s.x, s.y - r * .05, r); ring(ctx, s.x, s.y, r * 1.12, (o.t || 0) / db.hold); }
+    },
+  },
 };
+const SHADOWS = { apple: "un măr", bell: "un clopoțel", drum: "o tobă", soccer: "o minge", balloon_red: "un balon", log: "un buștean" };
+// obiectul încadrat într-un pătrat; dark = doar umbra lui
+const dark = {};
+function fit(n, x, y, size, shadow) {
+  let im = SPR[n]; if (!im) return; const k = size / Math.max(im.width, im.height), w = im.width * k, h = im.height * k;
+  if (shadow) { if (!dark[n]) { const c = dark[n] = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0); g.globalCompositeOperation = "source-in"; g.fillStyle = "#2b3550"; g.fillRect(0, 0, c.width, c.height); } im = dark[n]; }
+  ctx.drawImage(im, x - w / 2, y - h / 2, w, h);
+}
 // obiectele dintr-un cerc, pe un inel, ca să se vadă fiecare
 function groupIn(name, n, x, y, r) {
   const z = r * (n < 4 ? .55 : n < 7 ? .46 : .36); if (n === 1) return spr(ctx, name, x, y, z * 1.2);
@@ -404,6 +474,44 @@ function groupIn(name, n, x, y, r) {
 for (const g of Object.values(MICI)) { g.mic = true; g.target = () => len(5); }
 
 // ============ Jocurile ============
+const frog = (op, dir, info) => ({ op, ...info,
+    update(b, st) {
+      if (!st.f) {
+        const lv = dir > 0 ? M.addStage(kid()) : M.subStage(kid());
+        if (lv === "100") { const k = 2 + ((Math.random() * 3) | 0), a = 11 + ((Math.random() * (88 - k * 10)) | 0) + (dir < 0 ? k * 10 : 0); st.f = { op, a, b: k * 10 }; st.step = 10; }
+        else if (dir < 0) { st.f = nextFact("-", f => f.a <= 20 && f.b >= 2 && f.b <= 5); st.step = 1; }
+        else { const f = nextFact("+", f => Math.min(f.a, f.b) >= 2 && Math.min(f.a, f.b) <= 5, false); st.f = { op: "+", a: Math.max(f.a, f.b), b: Math.min(f.a, f.b) }; st.step = 1; }
+        st.jumps = 0; st.need = st.f.b / st.step; st.still = 0; st.tried = false; showQ(st.f); speak(`${st.f.a} ${symbol(st.f)} ${st.f.b}. ${st.step === 10 ? "Fiecare săritură e zece. " : ""}Sari!`);
+      }
+      if (jumped(st, b)) { st.still = 0; st.jumps++; st.jt = ctl.now; SFX.jump(); const v = st.f.a + dir * st.jumps * st.step; if (v >= 0) speak(String(v)); }
+      else if (!st.up && st.jumps && st.jt < ctl.now - 350) st.still += ctl.dt;
+      ctl.hint(st.jumps ? "Sari mai departe sau stai nemișcat dacă ai ajuns." : st.step === 10 ? `Fiecare săritură înseamnă ${dir > 0 ? "" : "minus "}10.` : `Pornim de la ${st.f.a}. Sari și numără${dir > 0 ? "" : " înapoi"}!`);
+      if (st.jumps > st.need + 2 || st.f.a + dir * st.jumps * st.step < 0) st.still = 99;
+      if (st.still < 1.9) return;
+      const at = st.f.a + dir * st.jumps * st.step;
+      if (st.jumps === st.need) {
+        if (!st.tried && st.step === 1) answer(st.f, true); else if (!st.tried) { round.n++; round.ok++; }
+        showQ(st.f, at); ctl.hint(""); ctl.rep(b.sh, `Bravo! ${st.f.a} ${symbol(st.f)} ${st.f.b} fac ${at}`); st.wait(2300, () => { st.f = null; });
+      } else {
+        if (!st.tried) { st.tried = true; if (st.step === 1) answer(st.f, false); else round.n++; }
+        SFX.bad(); const much = st.jumps > st.need, d = Math.abs(st.need - st.jumps), t = much ? "Ai sărit prea mult. O luăm de la capăt!" : `Mai ${d === 1 ? "e o săritură" : `sunt ${d} sărituri`}!`;
+        ctl.hint(t); speak(t); st.wait(2000, () => { if (much) { st.jumps = 0; } st.still = 0; });
+      }
+    },
+    draw(b, st) {
+      if (!st.f) return;
+      const n = 8, x0 = W * .16, dx = W * .68 / (n - 1), y = H - 118, k = st.jt ? Math.min(1, (ctl.now - st.jt) / 380) : 1, r = Math.min(34, dx * .36), px = i => dir > 0 ? x0 + i * dx : x0 + (n - 1 - i) * dx;      // la scădere merge spre stânga
+      ctx.save(); ctx.fillStyle = "rgba(20,96,140,.72)"; ctx.beginPath(); ctx.roundRect(x0 - r * 1.8, y - r * 1.5, W * .68 + r * 3.6, r * 3, r * 1.4); ctx.fill(); ctx.restore();
+      for (let i = 0; i < n; i++) { const seen = i <= st.jumps && (i < st.jumps || k >= 1); pad(ctx, px(i), y, r, seen ? "#147a48" : "#5fb58a", "rgba(255,255,255,.7)"); if (seen && st.f.a + dir * i * st.step >= 0) num(ctx, st.f.a + dir * i * st.step, px(i), y, r * 1.05, "#fff", null); }
+      const j = Math.max(0, st.jumps - 1 + k) * (st.jumps ? 1 : 0), fx = px(Math.min(j, n - 1)), fy = y - r * 1.75 - Math.sin(k * Math.PI) * (st.jumps ? 60 : 0), q = r * .95;
+      ctx.save(); ctx.translate(fx, fy); ctx.fillStyle = "#33c46f"; ctx.strokeStyle = "#0d5c36"; ctx.lineWidth = 3;
+      for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * q * .85, q * .55, q * .5, q * .3, s * .5, 0, 7); ctx.fill(); ctx.stroke(); }
+      ctx.beginPath(); ctx.ellipse(0, 0, q, q * .78, 0, 0, 7); ctx.fill(); ctx.stroke();
+      for (const s of [-1, 1]) { ctx.fillStyle = "#33c46f"; ctx.beginPath(); ctx.arc(s * q * .45, -q * .72, q * .34, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * q * .45, -q * .74, q * .22, 0, 7); ctx.fill(); ctx.fillStyle = "#1d2a44"; ctx.beginPath(); ctx.arc(s * q * .45, -q * .74, q * .11, 0, 7); ctx.fill(); }
+      ctx.beginPath(); ctx.arc(0, -q * .05, q * .45, .3, Math.PI - .3); ctx.stroke(); ctx.restore();
+      if (st.still > .5 && !st.pause) { ring(ctx, fx, fy, q * 1.6, Math.min(1, (st.still - .5) / 1.4)); }
+    },
+});
 const GAMES = {
   baloane: {
     name: "Baloanele", op: "+", color: "#2f7cf6", bg: "#d5e8ff", target: () => len(10),
@@ -449,45 +557,47 @@ const GAMES = {
       for (const o of st.items) { if (o.x == null || o.hide) continue; const s = toScreen(o), r = o.r * scale * (o.on ? 1.12 : 1); pad(ctx, s.x, s.y, r, o.win ? "#147a48" : o.on ? "#e0641a" : "#6d3fe0"); num(ctx, o.v, s.x, s.y, r * (o.v > 99 ? .75 : 1), "#fff", null); if (o.on && !o.win) ring(ctx, s.x, s.y, r * 1.14, st.hold / db.hold); }
     },
   },
-  broscuta: {
-    name: "Săriturile broscuței", op: "+", color: "#20b26b", bg: "#d3f3e1", target: () => len(5),
+  broscuta: frog("+", 1, {
+    name: "Săriturile broscuței", color: "#20b26b", bg: "#d3f3e1", target: () => len(5),
     short: "Broscuța pleacă de la primul număr. Sari pe loc de câte ori adunăm, apoi stai nemișcat.",
     icon: `<path d="M14 98h278" stroke="#20b26b" stroke-width="6" stroke-linecap="round"/><path d="M48 88q34-66 68 0q34-66 68 0q34-66 68 0" fill="none" stroke="#147a48" stroke-width="5" stroke-dasharray="2 11" stroke-linecap="round"/><g class="n" font-size="27"><circle cx="48" cy="98" r="21" fill="#147a48"/><circle cx="116" cy="98" r="21" fill="#147a48"/><circle cx="184" cy="98" r="21" fill="#147a48"/><circle cx="252" cy="98" r="21" fill="#e0641a"/><text x="48" y="107">8</text><text x="116" y="107">9</text><text x="184" y="107">10</text><text x="252" y="107">11</text></g>`,
+  }),
+  mancate: {
+    name: "Merele mâncate", op: "-", color: "#e0641a", bg: "#ffe3cf", target: () => len(5),
+    short: "Dă-i lui Bobo merele pe care le scădem, apoi spune câte au rămas.",
+    icon: `${[0, 1, 2, 3, 4].map(i => `<image href="${IMG}apple.png" x="${14 + i * 40}" y="40" width="38" height="42"${i > 2 ? ' opacity=".28"' : ""}/>`).join("")}<g transform="translate(212 20) scale(.55)">${boboSVG()}</g>`,
     update(b, st) {
-      if (!st.f) {
-        const lv = M.addStage(kid());
-        if (lv === "100") { const k = 2 + ((Math.random() * 3) | 0), a = 11 + ((Math.random() * (88 - k * 10)) | 0); st.f = { op: "+", a, b: k * 10 }; st.step = 10; }
-        else { const f = nextFact("+", f => Math.min(f.a, f.b) >= 2 && Math.min(f.a, f.b) <= 5, false); st.f = { op: "+", a: Math.max(f.a, f.b), b: Math.min(f.a, f.b) }; st.step = 1; }
-        st.jumps = 0; st.need = st.f.b / st.step; st.still = 0; st.tried = false; showQ(st.f); speak(`${st.f.a} plus ${st.f.b}. ${st.step === 10 ? "Fiecare săritură e zece. " : ""}Sari!`);
+      if (!st.f) { st.f = nextFact("-", f => f.a <= 20 && f.b >= 2 && f.b <= 5); st.eaten = 0; st.q = null; st.bunch = null; st.side = 1; setQ(`${st.f.a} − ${st.f.b}`); speak(`Avem ${st.f.a} mere. Bobo mănâncă ${st.f.b}.`); }
+      if (st.eaten < st.f.b) {
+        if (!st.bunch) { st.bunch = { armed: false }; st.side *= -1; }
+        const o = Object.assign(st.bunch, place(st, b, [[st.side * 1.05, -.8]], .4)[0]), on = b.hands.some(h => h.v > .35 && dist(h, o) < o.r * 1.1);
+        ctl.hint(st.eaten ? `Încă ${st.f.b - st.eaten}!` : `Dă-i lui Bobo ${st.f.b} mere.`);
+        if (!o.armed) { if (!on) o.armed = true; return; }
+        o.t = on ? (o.t || 0) + ctl.dt : 0; if (o.t < Math.min(.5, db.hold)) return;
+        st.eaten++; st.bunch = null; st.eatT = ctl.now; SFX.pop(); speak(String(st.eaten)); if (st.eaten === st.f.b) st.wait(1100, () => {});
+        return;
       }
-      if (jumped(st, b)) { st.still = 0; st.jumps++; st.jt = ctl.now; SFX.jump(); speak(String(st.f.a + st.jumps * st.step)); }
-      else if (!st.up && st.jumps && st.jt < ctl.now - 350) st.still += ctl.dt;
-      ctl.hint(st.jumps ? "Sari mai departe sau stai nemișcat dacă ai ajuns." : st.step === 10 ? "Fiecare săritură înseamnă 10." : `Pornim de la ${st.f.a}. Sari și numără!`);
-      if (st.jumps > st.need + 2) st.still = 99;
-      if (st.still < 1.9) return;
-      const at = st.f.a + st.jumps * st.step;
-      if (st.jumps === st.need) {
-        if (!st.tried && st.step === 1) answer(st.f, true); else if (!st.tried) { round.n++; round.ok++; }
-        showQ(st.f, at); ctl.hint(""); ctl.rep(b.sh, `Bravo! ${st.f.a} plus ${st.f.b} fac ${at}`); st.wait(2300, () => { st.f = null; });
-      } else {
-        if (!st.tried) { st.tried = true; if (st.step === 1) answer(st.f, false); else round.n++; }
-        SFX.bad(); const much = st.jumps > st.need, d = Math.abs(st.need - st.jumps), t = much ? "Ai sărit prea mult. O luăm de la capăt!" : `Mai ${d === 1 ? "e o săritură" : `sunt ${d} sărituri`}!`;
-        ctl.hint(t); speak(t); st.wait(2000, () => { if (much) { st.jumps = 0; } st.still = 0; });
-      }
+      if (!st.q) { ask(st, st.f, { quiet: true }); speak(`Câte mere au rămas? ${st.f.a} − ${st.f.b}`); }
+      ctl.hint("Câte au rămas?"); if (quiz(st, b)) st.wait(1700, () => { st.f = null; st.q = null; });
     },
     draw(b, st) {
-      if (!st.f) return;
-      const n = 8, x0 = W * .16, dx = W * .68 / (n - 1), y = H - 118, k = st.jt ? Math.min(1, (ctl.now - st.jt) / 380) : 1, r = Math.min(34, dx * .36);
-      ctx.save(); ctx.fillStyle = "rgba(20,96,140,.72)"; ctx.beginPath(); ctx.roundRect(x0 - r * 1.8, y - r * 1.5, W * .68 + r * 3.6, r * 3, r * 1.4); ctx.fill(); ctx.restore();
-      for (let i = 0; i < n; i++) { const seen = i <= st.jumps && (i < st.jumps || k >= 1); pad(ctx, x0 + i * dx, y, r, seen ? "#147a48" : "#5fb58a", "rgba(255,255,255,.7)"); if (seen) num(ctx, st.f.a + i * st.step, x0 + i * dx, y, r * 1.05, "#fff", null); }
-      const j = Math.max(0, st.jumps - 1 + k) * (st.jumps ? 1 : 0), fx = x0 + Math.min(j, n - 1) * dx, fy = y - r * 1.75 - Math.sin(k * Math.PI) * (st.jumps ? 60 : 0), q = r * .95;
-      ctx.save(); ctx.translate(fx, fy); ctx.fillStyle = "#33c46f"; ctx.strokeStyle = "#0d5c36"; ctx.lineWidth = 3;
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.ellipse(s * q * .85, q * .55, q * .5, q * .3, s * .5, 0, 7); ctx.fill(); ctx.stroke(); }
-      ctx.beginPath(); ctx.ellipse(0, 0, q, q * .78, 0, 0, 7); ctx.fill(); ctx.stroke();
-      for (const s of [-1, 1]) { ctx.fillStyle = "#33c46f"; ctx.beginPath(); ctx.arc(s * q * .45, -q * .72, q * .34, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(s * q * .45, -q * .74, q * .22, 0, 7); ctx.fill(); ctx.fillStyle = "#1d2a44"; ctx.beginPath(); ctx.arc(s * q * .45, -q * .74, q * .11, 0, 7); ctx.fill(); }
-      ctx.beginPath(); ctx.arc(0, -q * .05, q * .45, .3, Math.PI - .3); ctx.stroke(); ctx.restore();
-      if (st.still > .5 && !st.pause) { ring(ctx, fx, fy, q * 1.6, Math.min(1, (st.still - .5) / 1.4)); }
+      if (!st.f) return; const n = st.f.a, h = Math.min(130, H * .19), a = band(h), c = Math.min(10, n), rows = Math.ceil(n / 10), z = Math.min(h * (rows > 1 ? .43 : .6), a.w / 11.5);
+      for (let i = 0; i < n; i++) { const x = a.x + (i % 10 - (c - 1) / 2) * z * 1.1, y = a.y + (Math.floor(i / 10) - (rows - 1) / 2) * z * 1.08, gone = i >= n - st.eaten; ctx.save(); if (gone) ctx.globalAlpha = .2; spr(ctx, "apple", x, y, z); ctx.restore(); if (gone) { ctx.save(); ctx.strokeStyle = "#c93838"; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(x - z * .3, y - z * .3); ctx.lineTo(x + z * .3, y + z * .3); ctx.stroke(); ctx.restore(); } }
+      const o = st.bunch; if (o && o.x != null && st.eaten < st.f.b) { const s = toScreen(o); spr(ctx, "apple", s.x, s.y, o.r * scale * 1.9); ring(ctx, s.x, s.y, o.r * scale * 1.08, (o.t || 0) / Math.min(.5, db.hold)); }
+      drawOpts(st);
     },
+  },
+  inapoi: frog("-", -1, {
+    name: "Broscuța dă înapoi", color: "#0f9d8c", bg: "#cdf3ee", target: () => len(5),
+    short: "Broscuța pleacă de la primul număr. Sari pe loc de câte ori scădem și numără înapoi, apoi stai nemișcat.",
+    icon: `<path d="M14 98h278" stroke="#20b26b" stroke-width="6" stroke-linecap="round"/><path d="M48 88q34-66 68 0q34-66 68 0q34-66 68 0" fill="none" stroke="#147a48" stroke-width="5" stroke-dasharray="2 11" stroke-linecap="round"/><g class="n" font-size="27"><circle cx="48" cy="98" r="21" fill="#e0641a"/><circle cx="116" cy="98" r="21" fill="#147a48"/><circle cx="184" cy="98" r="21" fill="#147a48"/><circle cx="252" cy="98" r="21" fill="#147a48"/><text x="48" y="107">5</text><text x="116" y="107">6</text><text x="184" y="107">7</text><text x="252" y="107">8</text></g>`,
+  }),
+  bulgari: {
+    name: "Bulgări de zăpadă", op: "-", color: "#2f7cf6", bg: "#c3ddfb", target: () => len(10),
+    short: "Lovește cu mâna bulgărele care are răspunsul corect.",
+    icon: `<image href="${IMG}snowball.png" x="28" y="22" width="76" height="76"/><image href="${IMG}snowball.png" x="115" y="10" width="76" height="76"/><image href="${IMG}snowball.png" x="202" y="22" width="76" height="76"/><g class="n" font-size="34"><text x="66" y="72">7</text><text x="153" y="60">8</text><text x="240" y="72">9</text></g>`,
+    update(b, st) { if (!st.q) ask(st, nextFact("-")); ctl.hint("Lovește repede, cu un gest hotărât!"); if (quiz(st, b, "cut")) st.wait(1100, () => { st.q = null; }); },
+    draw(b, st) { drawOpts(st, "snow"); },
   },
   cosuri: {
     name: "Coșurile cu mere", op: "x", color: "#e0641a", bg: "#ffe3cf", target: () => len(5),
@@ -594,10 +704,13 @@ const GAMES = {
 Object.assign(GAMES, MICI);
 // Cronometrul apare abia când copilul știe destule înmulțiri
 const ninjaReady = () => M.pool("x", kid()).filter(f => M.known(kid().stats[M.keyOf("x", f.a, f.b)])).length >= 8;
-const SERIES = {
-  mici: { name: "Pentru cei mici (4–5 ani)", btn: "", desc: "Numărat, comparat, forme și culori. Bobo spune totul cu voce, nu trebuie să știe să citească.", ids: Object.keys(MICI) },
-  plus: { name: "Adunări", btn: "blue", desc: "Sume mici, apoi tot mai mari. Calculele greșite revin mai des.", ids: ["baloane", "perechi", "broscuta"] },
-  ori: { name: "Înmulțiri", btn: "coral", desc: "Întâi vezi ce înseamnă, apoi înveți tabla pe ritm, apoi răspunzi repede.", ids: ["cosuri", "toba", "ninja"] },
+const GROUPS = {
+  mici: { tab: "Pentru cei mici", age: "4–5 ani", series: [{ name: "Jocuri pentru cei mici", desc: "Numărat, comparat, forme și culori. Bobo spune totul cu voce, nu trebuie să știe să citească.", btn: "", ids: Object.keys(MICI), some: 3 }] },
+  mari: { tab: "Pentru cei mari", age: "6–10 ani", series: [
+    { name: "Adunări", btn: "blue", desc: "Sume mici, apoi tot mai mari. Calculele greșite revin mai des.", ids: ["baloane", "perechi", "broscuta"] },
+    { name: "Scăderi", btn: "", desc: "Întâi iei din grămadă, apoi numeri înapoi, apoi răspunzi repede.", ids: ["mancate", "inapoi", "bulgari"] },
+    { name: "Înmulțiri", btn: "coral", desc: "Întâi vezi ce înseamnă, apoi înveți tabla pe ritm, apoi răspunzi repede.", ids: ["cosuri", "toba", "ninja"] },
+  ] },
 };
 const icon = id => `<svg viewBox="0 0 306 120" style="background:${GAMES[id].bg}" aria-hidden="true"><style>.n text{fill:#fff;stroke:#1d2a44;stroke-width:6;paint-order:stroke;font-family:"Baloo 2",sans-serif;font-weight:800;text-anchor:middle}</style>${GAMES[id].icon}</svg>`;
 
@@ -613,12 +726,15 @@ function renderHome() {
   $("kids").innerHTML = db.kids.length > 1 ? db.kids.map((k, i) => `<button data-kid="${i}" aria-pressed="${i === db.cur}">${esc(k.name)}</button>`).join("") : "";
   const s = Object.values(kid().stats);
   $("stStars").textContent = kid().stars; $("stKnown").textContent = s.filter(M.known).length; $("stFast").textContent = s.filter(M.fast).length; $("stStreak").textContent = streak();
-  $("seriesList").innerHTML = Object.entries(SERIES).map(([sid, s]) => `<section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}</p></div><button class="big ${s.btn}" data-play="${s.ids}">Joacă toate ${s.ids.length}</button></div>
+  const G = GROUPS[kid().group] || GROUPS.mici;
+  $("tabs").innerHTML = Object.entries(GROUPS).map(([g, x]) => `<button data-group="${g}" aria-pressed="${x === G}">${x.tab}<small>${x.age}</small></button>`).join("");
+  $("seriesList").innerHTML = G.series.map(s => `<section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}</p></div><button class="big ${s.btn}" data-play="${s.some ? M.shuffle(s.ids).slice(0, s.some) : s.ids}">${s.some ? "Bobo alege 3 jocuri" : `Joacă toate ${s.ids.length}`}</button></div>
     <div class="cards">${s.ids.map(id => `<div class="card">${icon(id)}<h3>${GAMES[id].name}</h3><p>${GAMES[id].short}</p><button data-play="${id}">Joacă</button></div>`).join("")}</div></section>`).join("");
 }
 $("home").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.kid) { db.cur = +b.dataset.kid; save(); renderHome(); }
+  if (b.dataset.group) { kid().group = b.dataset.group; save(); renderHome(); $("tabs").querySelector("[aria-pressed=true]").focus(); }
   if (b.dataset.play) start(b.dataset.play.split(","), b);
 });
 function show(id) { ["home", "parents", "stage"].forEach(s => { $(s).hidden = s !== id; }); }
@@ -639,23 +755,31 @@ function heat(op, n) {
   const R = Array.from({ length: n }, (_, i) => i + 1);
   return `<table class="map"><tr><th>${op === "x" ? "×" : "+"}</th>${R.map(b => `<th>${b}</th>`).join("")}</tr>${R.map(a => `<tr><th>${a}</th>${R.map(b => cell(a, b)).join("")}</tr>`).join("")}</table>`;
 }
+function heatSub() {
+  const R = Array.from({ length: 10 }, (_, i) => i + 1);
+  return `<table class="map"><tr><th>−</th>${R.map(b => `<th>${b}</th>`).join("")}</tr>${Array.from({ length: 19 }, (_, i) => i + 2).map(a => `<tr><th>${a}</th>${R.map(b => {
+    if (b >= a || a - b > 10 || a > 10 && b < 2) return "<td style='background:none'></td>";
+    const s = kid().stats[M.keyOf("-", a, b)], c = !s || !s.n ? "" : M.fast(s) ? "s3" : M.known(s) ? "s2" : "s1"; return `<td class="${c}" title="${a} − ${b}">${a - b}${{ s1: "!", s2: "✓", s3: "★" }[c] || ""}</td>`;
+  }).join("")}</tr>`).join("")}</table>`;
+}
 const sec = ms => ms ? (ms / 1000).toFixed(1).replace(".", ",") + " s" : "–";
 function renderParents() {
   const k = kid(), yn = [[true, "Da"], [false, "Nu"]];
   seg($("segKid"), db.kids.map((x, i) => [i, x.name]), v => v === db.cur, v => { db.cur = v; });
   $("kidName").value = k.name; $("kidDel").hidden = db.kids.length < 2; $("who1").textContent = $("who2").textContent = k.name;
   seg($("segAdd"), [["auto", "Automat"], ["10", "Până la 10"], ["20", "Până la 20"], ["100", "Până la 100"]], v => v === k.addLevel, v => { k.addLevel = v; });
+  seg($("segSub"), [["auto", "Automat"], ["10", "Până la 10"], ["20", "Până la 20"], ["100", "Până la 100"]], v => v === k.subLevel, v => { k.subLevel = v; });
   seg($("segMul"), [[0, "Automat"], ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => [n, "Tabla lui " + n])], v => v ? k.tables.includes(v) : !k.tables.length, v => { k.tables = !v ? [] : k.tables.includes(v) ? k.tables.filter(x => x !== v) : [...k.tables, v].sort((a, b) => a - b); });
   seg($("segMic"), [["auto", "Automat"], ["3", "1–3"], ["5", "1–5"], ["10", "1–10"]], v => v === k.micLevel, v => { k.micLevel = v; });
   $("mapMic").innerHTML = `<table class="map"><tr>${Array.from({ length: 10 }, (_, i) => { const s = k.mic[i + 1], c = !s ? "" : M.known(s) ? "s2" : "s1"; return `<td class="${c}">${i + 1}${{ s1: "!", s2: "✓" }[c] || ""}</td>`; }).join("")}</tr></table>`;
-  $("levelNow").textContent = `Acum: adunări până la ${M.addStage(k)} și tabla lui ${M.mulTables(k).now.join(", ")}. Pe Automat, nivelul crește când 80% din calcule sunt știute.`;
+  $("levelNow").textContent = `Acum: adunări până la ${M.addStage(k)}, scăderi până la ${M.subStage(k)} și tabla lui ${M.mulTables(k).now.join(", ")}. Pe Automat, nivelul crește când 80% din calcule sunt știute.`;
   seg($("segOpts"), [[2, "2"], [3, "3"], [4, "4"]], v => v === db.opts, v => { db.opts = v; });
   seg($("segHold"), [[.7, "Scurt"], [1, "Normal"], [1.8, "Lung"]], v => v === db.hold, v => { db.hold = v; });
   seg($("segLen"), [[0, "Scurte"], [1, "Normale"], [2, "Lungi"]], v => v === db.len, v => { db.len = v; });
   seg($("segVoice"), yn, v => v === db.voice, v => { db.voice = v; }); seg($("segLines"), yn, v => v === db.lines, v => { db.lines = v; });
-  const bad = Object.entries(k.stats).filter(([, s]) => s.n > s.ok && !M.known(s)).sort((a, b) => (b[1].n - b[1].ok) - (a[1].n - a[1].ok)).slice(0, 8).map(([x]) => x.replace("x", " × ").replace("+", " + "));
+  const bad = Object.entries(k.stats).filter(([, s]) => s.n > s.ok && !M.known(s)).sort((a, b) => (b[1].n - b[1].ok) - (a[1].n - a[1].ok)).slice(0, 8).map(([x]) => nice(x));
   $("hard").innerHTML = bad.length ? `<b>Se încurcă la:</b> ${bad.join(", ")}` : `<span class="sub">Încă nu sunt calcule la care se încurcă.</span>`;
-  $("mapAdd").innerHTML = heat("+", 10); $("mapMul").innerHTML = heat("x", 10);
+  $("mapAdd").innerHTML = heat("+", 10); $("mapMul").innerHTML = heat("x", 10); $("mapSub").innerHTML = heatSub();
   $("log").innerHTML = k.log.slice(-15).reverse().map(j => `<tr><td>${new Date(j.d).toLocaleDateString("ro-RO", { day: "numeric", month: "short" })}</td><td>${GAMES[j.g]?.name || ""}</td><td>${j.ok} din ${j.n}</td><td>${sec(j.ms)}</td></tr>`).join("") || `<tr><td colspan="4">Încă nicio rundă.</td></tr>`;
 }
 const nameIn = () => $("kidName").value.trim();
@@ -759,7 +883,7 @@ function logRound() {
 function finish() {
   if (phase === "go") logRound();
   phase = "idle"; beat.stop(); hud(false); kid().stars += session.stars; save(); $("dots").innerHTML = "";
-  const avg = session.ms.length ? session.ms.reduce((a, b) => a + b, 0) / session.ms.length : 0, L = [...session.learned].map(k => k.replace("x", " × ").replace("+", " + ")), hard = session.retry.map(r => `${r.f.a} ${symbol(r.f)} ${r.f.b}`);
+  const avg = session.ms.length ? session.ms.reduce((a, b) => a + b, 0) / session.ms.length : 0, L = [...session.learned].map(nice), hard = session.retry.map(r => `${r.f.a} ${symbol(r.f)} ${r.f.b}`);
   msg(`<h2>${session.stars ? "Ai fost grozav!" : "Gata pentru acum!"}</h2><div class="bigstars">${session.stars} ★</div>
     ${avg ? `<div class="pill">Timp mediu pe răspuns: ${sec(avg)}</div>` : ""}${L.length ? `<div class="pill gold">Acum știi și: ${L.slice(0, 6).join(", ")}</div>` : ""}${hard.length ? `<div class="pill">Mai exersăm: ${hard.slice(0, 4).join(", ")}</div>` : ""}
     <p style="margin-top:16px"><button class="big" id="again">Încă o dată</button> <button id="homeBtn">Acasă</button></p>`);

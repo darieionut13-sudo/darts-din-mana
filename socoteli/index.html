@@ -37,6 +37,11 @@ p{margin:0}
 .kids{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .kids button{padding:6px 16px;border-radius:999px}
 .kids button[aria-pressed=true]{background:var(--ink);color:#fff}
+.tabs{display:flex;gap:12px;margin-bottom:22px}
+.tabs button{flex:1;font-size:clamp(19px,2.6vw,26px);line-height:1.15;padding:14px 12px}
+.tabs button small{display:block;font-size:16px;font-weight:600;color:var(--muted)}
+.tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+.tabs button[aria-pressed=true] small{color:#d5def0}
 .series{margin-bottom:26px}
 .series-head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
 .series-head p{color:var(--muted);max-width:640px}
@@ -132,6 +137,7 @@ table{border-collapse:collapse;font-size:16px}
         <div id="err" role="alert"></div>
       </div>
     </div>
+    <div class="tabs" id="tabs"></div>
     <div id="seriesList"></div>
     <div class="foot"><button class="ghost" id="openParents">Pentru părinți: niveluri și progres</button><a class="ghost" href="../miscare/">Mișcare cu Bobo</a></div>
   </div>
@@ -151,6 +157,7 @@ table{border-collapse:collapse;font-size:16px}
       <h2>Ce exersează <span id="who1"></span></h2>
       <div class="row"><span>Cei mici, numerele:</span><span class="seg" id="segMic"></span></div>
       <div class="row"><span>Adunări:</span><span class="seg" id="segAdd"></span></div>
+      <div class="row"><span>Scăderi:</span><span class="seg" id="segSub"></span></div>
       <div class="row"><span>Înmulțiri:</span><span class="seg" id="segMul"></span></div>
       <p class="sub" id="levelNow"></p>
       <div class="row"><span>Variante de răspuns:</span><span class="seg" id="segOpts"></span></div>
@@ -162,7 +169,7 @@ table{border-collapse:collapse;font-size:16px}
       <p class="key"><span>neexersat</span><span class="s1">! de repetat</span><span class="s2">✓ știut</span><span class="s3">★ știut și rapid (sub 4 secunde)</span></p>
       <p id="hard" style="margin-top:10px"></p>
       <div class="maps"><div><h3>Cei mici: numerele</h3><div class="scroll" id="mapMic"></div></div></div>
-      <div class="maps"><div><h3>Adunări până la 20</h3><div class="scroll" id="mapAdd"></div></div><div><h3>Înmulțiri</h3><div class="scroll" id="mapMul"></div></div></div>
+      <div class="maps"><div><h3>Adunări până la 20</h3><div class="scroll" id="mapAdd"></div></div><div><h3>Înmulțiri</h3><div class="scroll" id="mapMul"></div></div><div><h3>Scăderi până la 20</h3><div class="scroll" id="mapSub"></div></div></div>
     </div>
     <div class="panel"><h2>Ultimele runde</h2><div class="scroll"><table class="log"><thead><tr><th>Data</th><th>Joc</th><th>Din prima</th><th>Timp mediu pe răspuns</th></tr></thead><tbody id="log"></tbody></table></div></div>
     <div class="panel">
@@ -183,6 +190,6 @@ table{border-collapse:collapse;font-size:16px}
   <div class="bottom"><div id="dots"></div><button id="stop">Stop</button></div>
 </div>
 <video id="video" playsinline muted hidden></video>
-<script type="module" src="joc.js?v=3"></script>
+<script type="module" src="joc.js?v=4"></script>
 </body>
 </html>

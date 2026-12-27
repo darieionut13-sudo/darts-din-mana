@@ -10,9 +10,9 @@ const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 export const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
 // 7+5 și 5+7 sunt același calcul pentru statistici
-export const keyOf = (op, a, b) => `${Math.min(a, b)}${op}${Math.max(a, b)}`;
-export const parseKey = k => { const m = /^(\d+)([+x])(\d+)$/.exec(k); return m && { op: m[2], a: +m[1], b: +m[3] }; };
-export const result = f => f.op === "+" ? f.a + f.b : f.a * f.b;
+export const keyOf = (op, a, b) => op === "-" ? `${a}-${b}` : `${Math.min(a, b)}${op}${Math.max(a, b)}`;
+export const parseKey = k => { const m = /^(\d+)([+x-])(\d+)$/.exec(k); return m && { op: m[2], a: +m[1], b: +m[3] }; };
+export const result = f => f.op === "+" ? f.a + f.b : f.op === "-" ? f.a - f.b : f.a * f.b;
 export const known = s => !!s && s.box >= KNOWN;
 export const fast = s => known(s) && s.ms > 0 && s.ms <= FAST_MS;
 
@@ -31,6 +31,21 @@ function addFacts100(stats) {
   for (const [k, s] of Object.entries(stats)) { const f = parseKey(k); if (f && f.op === "+" && f.a + f.b > 20 && !known(s)) out.set(k, f); }
   return [...out.values()].filter(f => f.a + f.b <= 100);
 }
+// Scăderi: până la 10, apoi trecerea peste 10 (13 − 5), apoi până la 100
+function subFacts(stage) {
+  const out = [];
+  if (stage === "10") for (const a of range(2, 10)) for (const b of range(1, a - 1)) out.push({ op: "-", a, b });
+  if (stage === "20") for (const a of range(11, 20)) for (const b of range(2, 10)) { if (a - b <= 10) out.push({ op: "-", a, b }); }
+  return out;
+}
+function subFacts100(stats) {
+  const out = new Map(), put = (a, b) => out.set(keyOf("-", a, b), { op: "-", a, b });
+  for (let i = 0; i < 6; i++) { const a = 3 + rand(8); put(a * 10, (1 + rand(a - 1)) * 10); }                          // 70 - 30
+  for (let i = 0; i < 10; i++) put(21 + rand(79), 2 + rand(8));                                                        // 32 - 5
+  for (let i = 0; i < 8; i++) { const a = 30 + rand(70); put(a, 11 + rand(a - 19)); }                                  // 54 - 23
+  for (const [k, s] of Object.entries(stats)) { const f = parseKey(k); if (f && f.op === "-" && f.a > 20 && !known(s)) out.set(k, f); }
+  return [...out.values()];
+}
 export function mulFacts(tables) {
   const m = new Map();
   for (const t of tables) for (const b of range(1, 10)) m.set(keyOf("x", t, b), { op: "x", a: Math.min(t, b), b: Math.max(t, b) });
@@ -42,6 +57,10 @@ const share = (facts, stats) => facts.length ? facts.filter(f => known(stats[key
 export function addStage(p) {
   if (p.addLevel !== "auto") return p.addLevel;
   return share(addFacts("10"), p.stats) < .8 ? "10" : share(addFacts("20"), p.stats) < .8 ? "20" : "100";
+}
+export function subStage(p) {
+  if (p.subLevel !== "auto") return p.subLevel;
+  return share(subFacts("10"), p.stats) < .8 ? "10" : share(subFacts("20"), p.stats) < .8 ? "20" : "100";
 }
 export function mulTables(p) {
   if (p.tables.length) return { now: [...p.tables], old: [] };
@@ -55,6 +74,12 @@ export function pool(op, p) {
     if (s === "10") return W(addFacts("10"), 1);
     if (s === "20") return [...W(addFacts("20"), 1), ...(auto ? W(addFacts("10"), .3) : [])];
     return [...W(addFacts100(p.stats), 1), ...(auto ? W(addFacts("20"), .3) : [])];
+  }
+  if (op === "-") {
+    const s = subStage(p), auto = p.subLevel === "auto", W = (l, w) => l.map(f => ({ ...f, w }));
+    if (s === "10") return W(subFacts("10"), 1);
+    if (s === "20") return [...W(subFacts("20"), 1), ...(auto ? W(subFacts("10"), .3) : [])];
+    return [...W(subFacts100(p.stats), 1), ...(auto ? W(subFacts("20"), .3) : [])];
   }
   const { now, old } = mulTables(p), m = new Map();
   for (const f of mulFacts(old)) m.set(keyOf("x", f.a, f.b), { ...f, w: .35 });
@@ -93,6 +118,7 @@ export function record(stats, key, ok, ms = 0) {
 export function choices(f, n) {
   const r = result(f), c = f.op === "+"
     ? [r - 1, r + 1, r - 2, r + 2, ...(r > 12 ? [r - 10] : []), ...(r > 9 && r <= 90 ? [r + 10] : [])]
+    : f.op === "-" ? [r - 1, r + 1, r - 2, r + 2, r + 3, f.a + f.b, ...(r > 12 ? [r - 10] : []), ...(f.a > 20 && r < 90 ? [r + 10] : [])]
     : [f.a * (f.b + 1), f.a * (f.b - 1), (f.a + 1) * f.b, (f.a - 1) * f.b, f.a + f.b, r + 1, r + 2, r - 1];
   const wrong = [...new Set(c)].filter(x => x > 0 && x !== r);
   return shuffle([r, ...shuffle(wrong).slice(0, n - 1)]);
@@ -126,6 +152,14 @@ export function explain(f) {
     const need = 10 - big % 10;
     if (small > need) return `${big} + ${need} = ${big + need}, apoi + ${small - need} = ${r}`;
     return `${big} + ${small} = ${r}`;
+  }
+  if (f.op === "-") {
+    const { a, b } = f, steps = []; let x = a, u = b % 10;
+    if (a <= 10 || a - b === 0) return `${a} − ${b} = ${r}`;
+    if (a % 10 === 0 && b < 10 && b > 5) return `${a} − 10 = ${a - 10}, apoi + ${10 - b} = ${r}`;
+    if (b >= 10) steps.push(b - u);
+    if (u) { const over = (a % 10); if (over && u > over) steps.push(over, u - over); else steps.push(u); }
+    return steps.map((d, i) => { const y = x - d, t = i ? `apoi − ${d} = ${y}` : `${x} − ${d} = ${y}`; x = y; return t; }).join(", ");
   }
   const { a, b } = f;
   if (a === 1 || b === 1 || a === 10 || b === 10) return `${a} × ${b} = ${r}`;
