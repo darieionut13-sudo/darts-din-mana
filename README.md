@@ -34,3 +34,14 @@ A șasea serie, **Jocuri în doi**, e pentru doi copii sau copil și părinte, u
 Din bara de jos, sau din panoul pentru părinți, se pot ascunde liniile de pe corp și punctele de pe mâini și picioare.
 
 Obiectele din joc (buștean, scândură, tobă, gong, clopoțel, baloane, mingi, măr, țintă, monedă, cristal, bulgăre) sunt modelate și randate în Blender și stau în `miscare/img/`. Dacă o imagine nu se încarcă, jocul folosește desenul simplu de rezervă.
+
+## Socotește cu Bobo (`socoteli/`)
+
+Joc de socotit pentru copii (gândit pentru 6–10 ani), pe același principiu: camera urmărește corpul, iar copilul răspunde cu mâinile și cu sărituri.
+
+- **Adunări:** Baloanele (ții mâna pe răspuns), Perechile (două numere deodată, cu ambele mâini), Săriturile broscuței (numeri înainte sărind; până la 100, o săritură înseamnă 10).
+- **Înmulțiri:** Coșurile cu mere (înmulțirea ca adunare repetată), Toba tablei (numeri din n în n, apoi alegi singur), Ninja înmulțirii (viteză; minutul cronometrat apare după ce copilul știe cel puțin 8 înmulțiri din nivelul lui).
+
+Calculele greșite și cele lente revin mai des. La greșeală, Bobo arată rezultatul cu obiecte și cu un pas de calcul, apoi copilul încearcă din nou. Nivelul crește singur când 80% din calcule sunt știute sau poate fi ales la Pentru părinți, unde se văd și progresul, calculele la care se încurcă și timpul de răspuns. Pot fi mai mulți copii, fiecare cu progresul lui. Totul rămâne pe dispozitiv.
+
+`calcule.js` conține logica de învățare (fără interfață), `joc.js` jocurile și camera. `?demo` în adresă pornește jocul fără cameră, pentru teste automate (corpul vine din `window.__lm`).
