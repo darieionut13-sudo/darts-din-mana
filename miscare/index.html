@@ -38,6 +38,22 @@ p{margin:0}
 /* Acasă */
 .hero{display:grid;grid-template-columns:auto 1fr;gap:16px 28px;align-items:center;background:var(--sky2);border-radius:28px;padding:20px 26px;margin-bottom:22px}
 .hero .bobo{width:140px;height:140px}
+.boboWrap{position:relative;display:flex;justify-content:center;align-items:center}
+.bobo3d canvas{display:block}
+.bobo3d[hidden]{display:none}
+.duoSeg{margin-top:10px}
+.heroBtns{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-top:14px}
+.heroBtns .big{font-size:18px;padding:10px 18px}
+#mapMini{color:var(--muted);font-size:16px}
+.mapInfo{font-size:19px;color:var(--muted);margin:0 0 12px}
+.mapSvg{width:100%;height:auto;background:#fff;border-radius:28px;display:block}
+.mapBobo{transition:transform .6s}
+.shopTop{display:flex;align-items:center;gap:20px;background:var(--sky2);border-radius:28px;padding:16px 22px;margin-bottom:10px}
+.shopTop svg{width:200px;height:200px}
+.wallet{font-size:26px}
+.shopList .card svg{width:100%;height:auto;border-radius:16px}
+.shopList .card button{margin-top:8px}
+#coach .bobo3d{flex:none}
 .hero p{color:var(--muted);font-size:20px;margin:6px 0 4px}
 .stats{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:12px;font-size:16px;color:var(--muted)}
 .stats b{font-size:26px;color:var(--ink);display:block;line-height:1}
@@ -81,6 +97,10 @@ p{margin:0}
 #dots i.done{background:var(--leaf)}
 #dots i.now{background:var(--bobo);box-shadow:0 0 0 3px #ffd7bd}
 .tog{padding:8px 14px;font-size:16px}
+#calSkip{padding:8px 14px;font-size:16px}
+.calrow{display:flex;justify-content:space-between;gap:20px;font-size:20px;margin:4px auto;max-width:280px}.calrow b{color:var(--leaf)}
+.lvlp{margin-top:8px;color:var(--muted)}
+.lvlb{display:inline-block;margin-top:4px;padding:2px 10px;border-radius:12px;background:#eef3fa;color:var(--ink);font-weight:700}
 .tog[aria-pressed="false"]{background:#dfe6f0;color:var(--muted);text-decoration:line-through}
 #stop{background:var(--coral);color:#fff;box-shadow:0 4px 0 #b83232}
 #coach{position:absolute;left:max(12px,env(safe-area-inset-left));bottom:max(64px,calc(env(safe-area-inset-bottom) + 64px));display:flex;align-items:flex-end;gap:6px;pointer-events:none;z-index:15}
@@ -138,7 +158,7 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3ebf5;white-spac
 <section class="screen" id="home">
   <div class="wrap">
     <div class="hero">
-      <svg class="bobo" viewBox="0 0 160 160" aria-hidden="true" id="boboHome"></svg>
+      <div class="boboWrap"><svg class="bobo" viewBox="0 0 160 160" aria-hidden="true" id="boboHome"></svg><div class="bobo3d" id="boboHome3d"></div></div>
       <div>
         <h1>Mișcare cu Bobo</h1>
         <p>Bobo te vede prin cameră și numără cu tine. Fă exercițiile, adună stele și trofee!</p>
@@ -148,11 +168,30 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3ebf5;white-spac
           <div><b id="stToday">0 min</b>de mișcare azi</div>
           <div><b id="stLast">–</b>ultimul antrenament</div>
         </div>
+        <div class="heroBtns"><button class="big blue" id="openMap">Harta aventurii</button><button class="big grape" id="openShop">Magazinul lui Bobo</button><span id="mapMini"></span></div>
         <div id="err"></div>
       </div>
     </div>
     <div id="seriesList"></div>
     <div class="foot"><button class="ghost" id="openParents">Pentru părinți: setări și jurnal</button></div>
+  </div>
+</section>
+
+<!-- HARTA -->
+<section class="screen" id="mapS" hidden>
+  <div class="wrap">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px"><h1 style="font-size:36px">Harta aventurii</h1><button id="closeMap">Înapoi</button></div>
+    <p id="mapInfo" class="mapInfo"></p>
+    <svg id="mapSvg" class="mapSvg" aria-label="Harta aventurii"></svg>
+  </div>
+</section>
+
+<!-- MAGAZIN -->
+<section class="screen" id="shopS" hidden>
+  <div class="wrap">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px"><h1 style="font-size:36px">Magazinul lui Bobo</h1><button id="closeShop">Înapoi</button></div>
+    <div class="shopTop"><div class="boboWrap big"><svg viewBox="0 0 160 160" id="shopBobo" aria-hidden="true"></svg><div class="bobo3d" id="shopBobo3d"></div></div><p id="shopWallet" class="wallet"></p></div>
+    <div id="shopList" class="shopList"></div>
   </div>
 </section>
 
@@ -176,6 +215,11 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3ebf5;white-spac
       <h2>Setări generale</h2>
       <div class="row"><span>Repetări la exercițiile cu mișcare:</span><span class="seg" id="segReps"></span></div>
       <div class="row"><span>Nivel:</span><span class="seg" id="segLevel"></span></div>
+      <p style="color:var(--muted);font-size:16px;margin:-4px 0 8px">„Automat”: fiecare exercițiu are nivelul lui (ușor, normal, greu) și se schimbă singur după cum îi merge copilului. Dacă nu reușește 14 secunde, Bobo îl face mai ușor pe loc.</p>
+      <div class="row"><span>Calibrare:</span><button id="reCal">Calibrează din nou</button><button id="resetLvl">Resetează nivelurile</button></div>
+      <p id="calInfo" style="color:var(--muted);font-size:16px;margin:-4px 0 8px"></p>
+      <div class="row"><span>Bobo 3D animat:</span><span class="seg" id="segBobo3d"></span></div>
+      <div class="row"><span>Jocuri în doi:</span><span class="seg" id="segDuoP"></span></div>
       <div class="row"><span>Bobo vorbește:</span><span class="seg" id="segVoice"></span></div>
       <div class="row"><span>Linii pe corp:</span><span class="seg" id="segLines"></span></div>
       <div class="row"><span>Puncte pe mâini și picioare:</span><span class="seg" id="segDots"></span></div>
@@ -206,11 +250,11 @@ th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #e3ebf5;white-spac
     <div class="mission"><svg viewBox="0 0 100 120" id="missionFig" aria-hidden="true"></svg><div><h2 id="exName"></h2><div id="hint"></div></div></div>
     <div class="counter" id="counter"><div><b id="cnt">0</b><span id="cntOf">din 8</span></div></div>
   </div>
-  <div id="coach" hidden><svg viewBox="0 0 160 160" id="coachSvg" aria-hidden="true"></svg><div id="say"></div></div>
+  <div id="coach" hidden><svg viewBox="0 0 160 160" id="coachSvg" aria-hidden="true"></svg><div class="bobo3d" id="coach3d"></div><div id="say"></div></div>
   <div id="cheer"></div>
   <div class="center" id="msg" hidden><div class="bubble" id="msgBody"></div></div>
   <canvas id="fx"></canvas>
-  <div class="bottom"><div id="timer" title="Timp de mișcare, fără pauze">⏱ 0:00</div><div id="dots"></div><button class="tog" id="togLines" aria-pressed="true">Linii</button><button class="tog" id="togDots" aria-pressed="true">Puncte</button><button id="stop">Stop</button></div>
+  <div class="bottom"><div id="timer" title="Timp de mișcare, fără pauze">⏱ 0:00</div><div id="dots"></div><button id="calSkip" hidden>Sari peste</button><button class="tog" id="togLines" aria-pressed="true">Linii</button><button class="tog" id="togDots" aria-pressed="true">Puncte</button><button id="stop">Stop</button></div>
 </div>
 <video id="video" playsinline muted hidden></video>
 
@@ -265,16 +309,105 @@ const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 const cfg = Object.assign({ reps: 8, easy: false, voice: true, on: {}, holdSec: 5, holds: 5, side: "", consent: false, lines: true, dots: true }, load("bobo-cfg", {}));
 let journal = load("bobo-journal", []);
 let totalStars = load("bobo-stars", 0);
+// ---------- Nivel automat și calibrare ----------
+if (!cfg.level) cfg.level = cfg.easy ? "easy" : "auto";
+if (cfg.bobo3d === undefined) cfg.bobo3d = true;
+if (!cfg.duoMode) cfg.duoMode = "coop";
+let adapt = load("bobo-adapt", {});
+let cal = load("bobo-cal", null);
+let curEasy = false, curLvl = 1, helped = false, missCount = 0, lastProgT = 0;
+const LVL_NAME = ["ușor", "normal", "greu"];
+const CAL_TAGS = {
+  arm: ["stele", "steluta", "girafa", "halter", "baschet", "inot", "volei", "palme", "gradinar", "oglinda", "litere", "eroi", "rapida", "memoria", "bobospune", "animale"],
+  squat: ["broscuta", "schi", "patinator", "gradinar"],
+  knee: ["toba", "palma", "gong", "karate", "fotbal", "copacul"],
+};
+const calWeakFor = id => !!(cal && cal.weak && Object.keys(CAL_TAGS).some(k => cal.weak[k] && CAL_TAGS[k].includes(id)));
+const fixedLevel = id => seriesId === "spate" || (EX[id] && EX[id].hold);
+function levelFor(id) {
+  if (fixedLevel(id)) return cfg.level === "easy" ? 0 : 1;
+  if (cfg.level === "easy") return 0;
+  if (cfg.level === "normal") return 1;
+  if (adapt[id]) return adapt[id].lvl;
+  return !isDuo() && calWeakFor(id) ? 0 : 1;
+}
+function adaptAfter(completed) {
+  const id = plan[idx];
+  if (cfg.level !== "auto" || !ex || fixedLevel(id)) return;
+  const a = adapt[id] || { lvl: curLvl, ups: 0 };
+  if (helped || (!completed && count < target * .5)) { a.lvl = Math.max(0, Math.min(a.lvl, curLvl) - 1); a.ups = 0; }
+  else if (completed && missCount <= 1) { a.ups = (a.ups || 0) + 1; if (a.ups >= 2 && a.lvl < 2) { a.lvl++; a.ups = 0; } }
+  adapt[id] = a; save("bobo-adapt", adapt);
+}
+const needCal = () => !isDuo() && seriesId !== "spate" && (!cal || cfg.calNow || Date.now() - cal.date > 30 * 864e5);
+const CAL = [
+  { key: "stand", title: "Stai drept", text: "Stai drept, cu mâinile pe lângă corp.", ms: 2000 },
+  { key: "arm", title: "Brațele sus!", text: "Ridică brațele cât de sus poți!", ms: 3500 },
+  { key: "squat", title: "Jos!", text: "Lasă-te jos cât de mult poți, apoi ridică-te.", ms: 4500 },
+  { key: "knee", title: "Genunchiul sus!", text: "Ridică un genunchi cât de sus poți.", ms: 3500 },
+];
+let calib = null;
+function calibStart() {
+  calib = { i: 0, el: 0, m: { arm: 0, squat: 0, knee: 0 }, base: null, doneAt: 0 };
+  $("exName").textContent = "Bobo te cunoaște"; $("missionFig").innerHTML = figSVG(POSES.Y.fig, "#ff8a3d");
+  $("cnt").textContent = 1; $("cntOf").textContent = "din " + CAL.length;
+  $("counter").style.setProperty("--p", 0); $("counter").style.setProperty("--c", "#ff8a3d");
+  $("hud").hidden = false; $("coach").hidden = false; $("calSkip").hidden = false; msg("");
+  setHint(CAL[0].text); speak("Întâi vreau să văd cum te miști. " + CAL[0].text);
+}
+function calibUpdate(b, dt) {
+  if (!calib || calib.doneAt) return;
+  const s = CAL[calib.i], m = calib.m;
+  const vis = ["lw", "rw", "lh", "rh"].every(k => b[k].v > .4);
+  if (!vis) { setHint("Să te văd tot, te rog."); return; }
+  calib.el += dt * 1000;
+  if (s.key === "stand") {
+    const bs = calib.base || (calib.base = { hip: b.hp.y, knee: (b.lk.y + b.rk.y) / 2 });
+    bs.hip = Math.min(bs.hip, b.hp.y); bs.knee = Math.max(bs.knee * .9 + (b.lk.y + b.rk.y) / 2 * .1, 0);
+  } else if (s.key === "arm") m.arm = Math.max(m.arm, (b.sh.y - Math.min(b.lw.y, b.rw.y)) / b.torso);
+  else if (s.key === "squat") m.squat = Math.max(m.squat, (b.hp.y - calib.base.hip) / b.torso);
+  else if (s.key === "knee" && Math.min(b.lk.v, b.rk.v) > .4) m.knee = Math.max(m.knee, (calib.base.knee - Math.min(b.lk.y, b.rk.y)) / b.torso);
+  calib.prog = Math.min(1, calib.el / s.ms);
+  if (calib.el >= s.ms) {
+    calib.i++; calib.el = 0;
+    $("counter").style.setProperty("--p", calib.i / CAL.length);
+    if (calib.i >= CAL.length) return calibDone();
+    $("cnt").textContent = calib.i + 1; tone([660, 880], .1); setHint(CAL[calib.i].text); speak(CAL[calib.i].text);
+  } else setHint(s.text);
+}
+function calibDone(skipped) {
+  if (!skipped) {
+    const m = calib.m;
+    cal = { date: Date.now(), arm: +m.arm.toFixed(2), squat: +m.squat.toFixed(2), knee: +m.knee.toFixed(2), weak: { arm: m.arm < .75, squat: m.squat < .3, knee: m.knee < .22 } };
+    save("bobo-cal", cal);
+  }
+  cfg.calNow = false; save("bobo-cfg", cfg);
+  calib.doneAt = performance.now(); $("calSkip").hidden = true;
+  const w = cal && cal.weak, line = (t, k) => `<div class="calrow"><span>${t}</span><b>${w && w[k] ? "mai ușor" : "✓"}</b></div>`;
+  msg(skipped ? `<h2>Bine, sărim peste.</h2>` : `<h2>Gata! Acum știu cum te miști.</h2>${line("Brațe sus", "arm")}${line("Genuflexiuni", "squat")}${line("Genunchi sus", "knee")}<p style="margin-top:8px">Unde e nevoie, fac exercițiile mai ușoare.</p>`);
+  tone([660, 880, 1046], .12); speak(skipped ? "Bine." : "Gata! Acum știu cum te miști.");
+}
+function drawCalib(ctx) {
+  if (!calib || calib.doneAt) return;
+  const s = CAL[calib.i], w = Math.min(420, W * .7), x = W / 2 - w / 2, y = Math.max(130, H * .2);
+  ctx.save(); ctx.font = `800 ${Math.min(44, W * .07)}px "Baloo 2",sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.lineWidth = 8; ctx.strokeStyle = "rgba(29,42,68,.35)"; ctx.strokeText(s.title, W / 2, y); ctx.fillStyle = "#fff"; ctx.fillText(s.title, W / 2, y);
+  ctx.fillStyle = "rgba(255,255,255,.55)"; roundRect(ctx, x, y + 34, w, 16, 8); ctx.fill();
+  ctx.fillStyle = "#ff8a3d"; roundRect(ctx, x, y + 34, w * (calib.prog || 0), 16, 8); ctx.fill();
+  ctx.restore();
+}
+
 
 // ---------- Desene 2D ----------
-function boboSVG(mood) {
-  return `<ellipse cx="80" cy="150" rx="46" ry="7" fill="#1d2a44" opacity=".12"/>
-  <circle cx="80" cy="86" r="58" fill="#ff8a3d"/><path d="M30 64a58 58 0 0 1 100 0" fill="none" stroke="#2f7cf6" stroke-width="13" stroke-linecap="round"/>
+function boboSVG(mood, wear) {
+  const w = wear || shop.wear, col = boboCol(w);
+  const core = `<circle cx="80" cy="86" r="58" fill="${col}"/><path d="M30 64a58 58 0 0 1 100 0" fill="none" stroke="#2f7cf6" stroke-width="13" stroke-linecap="round"/>
   <circle cx="60" cy="84" r="10" fill="#fff"/><circle cx="100" cy="84" r="10" fill="#fff"/>
   <circle cx="62" cy="86" r="5" fill="#1d2a44"/><circle cx="102" cy="86" r="5" fill="#1d2a44"/>
-  <circle cx="46" cy="104" r="7" fill="#ffb07a"/><circle cx="114" cy="104" r="7" fill="#ffb07a"/>
+  <circle cx="46" cy="104" r="7" fill="#ffb07a" opacity=".9"/><circle cx="114" cy="104" r="7" fill="#ffb07a" opacity=".9"/>
   <path d="${mood === "wow" ? "M66 104q14 22 28 0z" : "M64 106q16 14 32 0"}" fill="${mood === "wow" ? "#1d2a44" : "none"}" stroke="#1d2a44" stroke-width="5" stroke-linecap="round"/>
-  <path d="M24 92q-16-14-8-32M136 92q16-14 8-32" fill="none" stroke="#ff8a3d" stroke-width="12" stroke-linecap="round"/>`;
+  <path d="M24 92q-16-14-8-32M136 92q16-14 8-32" fill="none" stroke="${col}" stroke-width="12" stroke-linecap="round"/>${w.glasses ? GLASS_SVG[w.glasses] || "" : ""}${w.hat ? HAT_SVG[w.hat] || "" : ""}`;
+  return `<ellipse cx="80" cy="150" rx="46" ry="7" fill="#1d2a44" opacity=".12"/>` + (w.hat ? `<g transform="translate(13 30) scale(.84)">${core}</g>` : core);
 }
 function figSVG(p, color, extra = "") {
   const L = (a, b) => `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}"/>`;
@@ -965,14 +1098,18 @@ function drawHandle(ctx, s, r, col, on) {
 // Fiecare jucător își face partea lui; nimeni nu poate lua un avans prea mare.
 const duoLead = c => c.easy ? 3 : 2;
 const duoHalf = c => Math.ceil(c.target / 2);
-function duoWaiting(st, c, i) { const pc = st.pc || [0, 0]; return pc[i] >= duoHalf(c) || pc[i] - pc[1 - i] >= duoLead(c); }
+const duoRace = () => cfg.duoMode === "race";
+function duoWaiting(st, c, i) { const pc = st.pc || [0, 0]; if (duoRace()) return pc[i] >= duoHalf(c) || st.winner != null; return pc[i] >= duoHalf(c) || pc[i] - pc[1 - i] >= duoLead(c); }
 function duoGive(st, c, i, at) {
   st.pc = st.pc || [0, 0];
   if (duoWaiting(st, c, i)) return false;
-  st.pc[i]++; st.give = { i, t: c.now }; c.rep(at); return true;
+  st.pc[i]++; st.give = { i, t: c.now };
+  if (duoRace() && st.pc[i] >= duoHalf(c) && st.winner == null) { st.winner = i; c.win(i, at); return true; }
+  c.rep(at); return true;
 }
 function duoHint(st, c, txt) {
   const pc = st.pc || [0, 0], h = duoHalf(c);
+  if (duoRace()) { c.hint(`${txt} ${pc[0] > pc[1] ? "Conduce Jucătorul 1!" : pc[1] > pc[0] ? "Conduce Jucătorul 2!" : "Egalitate!"}`); return; }
   const w = [0, 1].map(i => duoWaiting(st, c, i));
   c.hint(w[0] && w[1] ? txt : w[0] ? (pc[0] >= h ? "Jucătorul 1 a terminat! Hai, Jucătorul 2!" : "Jucătorul 1 așteaptă puțin. Hai, Jucătorul 2!")
     : w[1] ? (pc[1] >= h ? "Jucătorul 2 a terminat! Hai, Jucătorul 1!" : "Jucătorul 2 așteaptă puțin. Hai, Jucătorul 1!") : txt);
@@ -981,13 +1118,14 @@ function drawDuoStatus(ctx, c, st) {
   const pc = st.pc || [0, 0], h = duoHalf(c), y = 96, x = c.W / 2;
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (let i = 0; i < 2; i++) {
-    const cx = x + (i ? 58 : -58), wait = duoWaiting(st, c, i), done = pc[i] >= h, flash = st.give && st.give.i === i && c.now - st.give.t < 400;
+    const cx = x + (i ? 58 : -58), wait = duoWaiting(st, c, i), done = pc[i] >= h && (!duoRace() || st.winner === i), flash = st.give && st.give.i === i && c.now - st.give.t < 400;
     if (flash) glow(ctx, PC[i], 24);
     ctx.globalAlpha = wait && !done ? .55 : 1;
     ctx.fillStyle = done ? "#20b26b" : "#fff"; ctx.strokeStyle = PC[i]; ctx.lineWidth = 6;
     ctx.beginPath(); ctx.arc(cx, y, 32 * (flash ? 1.12 : 1), 0, 7); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
     ctx.fillStyle = done ? "#fff" : PC[i]; ctx.font = `800 24px "Baloo 2",sans-serif`; ctx.fillText(done ? "✓" : `${pc[i]}/${h}`, cx, y + 2);
-    if (wait && !done) { ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.font = `800 16px "Baloo 2",sans-serif`; ctx.fillText("așteaptă", cx, y + 48); }
+    if (wait && !done && !duoRace()) { ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.font = `800 16px "Baloo 2",sans-serif`; ctx.fillText("așteaptă", cx, y + 48); }
+    if (duoRace() && pc[i] > pc[1 - i]) { ctx.globalAlpha = 1; ctx.fillStyle = "#ffc93c"; ctx.strokeStyle = "#d99a10"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx - 18, y - 36); ctx.lineTo(cx - 20, y - 54); ctx.lineTo(cx - 9, y - 44); ctx.lineTo(cx, y - 58); ctx.lineTo(cx + 9, y - 44); ctx.lineTo(cx + 20, y - 54); ctx.lineTo(cx + 18, y - 36); ctx.closePath(); ctx.fill(); ctx.stroke(); }
     ctx.globalAlpha = 1;
   }
   ctx.restore();
@@ -2470,16 +2608,18 @@ const exIcon = id => { const e = EX[id];
 function renderHome() {
   $("boboHome").innerHTML = boboSVG();
   $("seriesList").innerHTML = Object.entries(SERIES).map(([sid, s]) => `
-    <section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}${s.warn ? ` <span class="warn">${s.warn}</span>` : ""}</p></div>
+    <section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}${s.warn ? ` <span class="warn">${s.warn}</span>` : ""}</p>${sid === "doi" ? `<div class="seg duoSeg"><button data-duo="coop" class="${cfg.duoMode === "coop" ? "on" : ""}">Împreună</button><button data-duo="race" class="${cfg.duoMode === "race" ? "on" : ""}">Pe întrecere</button></div>` : ""}</div>
       <button class="big ${s.btn}" data-series="${sid}">Începe seria</button></div>
       <div class="cards">${s.ids.map(id => {
         const e = EX[id], ok = usable(id);
         const why = !cfg.on[id] ? "Oprit din setări." : e.needsSide && !cfg.side ? "Se activează după ce setați partea, la Pentru părinți." : "";
         return `<div class="card ${ok ? "" : "off"}"><svg viewBox="0 0 100 120" style="background:${e.bg}">${exIcon(id)}</svg>
-          <h3>${e.name}</h3><p>${e.short}<br><small>Lucrează: ${e.benefit}</small>${why ? `<br><small><b>${why}</b></small>` : ""}</p>
+          <h3>${e.name}</h3><p>${e.short}<br><small>Lucrează: ${e.benefit}</small>${why ? `<br><small><b>${why}</b></small>` : ""}${cfg.level === "auto" && adapt[id] && sid !== "spate" ? `<br><small class="lvlb">Nivel: ${LVL_NAME[adapt[id].lvl]}</small>` : ""}</p>
           ${ok ? `<button data-one="${id}" data-of="${sid}">Doar acesta</button>` : ""}</div>`;
       }).join("")}</div></section>`).join("");
   $("stStars").textContent = totalStars;
+  syncMapRewards();
+  $("mapMini").innerHTML = `Pasul <b>${mapStepOf(totalStars) % MAP_LEN}</b> din ${MAP_LEN} · <b>${wallet()} ★</b> de cheltuit`;
   $("stStreak").textContent = streak();
   const last = journal[journal.length - 1];
   const today = new Date().toLocaleDateString("sv");
@@ -2501,11 +2641,106 @@ function request(sid, ids, btn) {
 }
 $("seriesList").addEventListener("click", e => {
   const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.duo) { cfg.duoMode = t.dataset.duo; save("bobo-cfg", cfg); renderHome(); return; }
   if (t.dataset.series) { const s = t.dataset.series, ids = SERIES[s].ids.filter(usable); if (ids.length) request(s, ids, t); }
   if (t.dataset.one) request(t.dataset.of, [t.dataset.one], t);
 });
 $("consentYes").onclick = () => { cfg.consent = true; save("bobo-cfg", cfg); $("consent").hidden = true; if (pending) startWorkout(...pending); pending = null; };
 $("consentNo").onclick = () => { $("consent").hidden = true; pending = null; };
+
+// ---------- Magazinul lui Bobo și harta aventurii ----------
+let shop = load("bobo-shop", { spent: 0, owned: ["c-orange"], wear: { color: "c-orange", hat: null, glasses: null } });
+const SHOP = [
+  { id: "c-orange", kind: "color", name: "Portocaliu", price: 0, col: "#ff8a3d" },
+  { id: "c-blue", kind: "color", name: "Albastru", price: 30, col: "#4aa3ff" },
+  { id: "c-green", kind: "color", name: "Verde", price: 30, col: "#2ec27e" },
+  { id: "c-purple", kind: "color", name: "Mov", price: 40, col: "#9b6bff" },
+  { id: "c-pink", kind: "color", name: "Roz", price: 40, col: "#ff6fb5" },
+  { id: "c-gold", kind: "color", name: "Auriu", price: 150, col: "#f2b81f" },
+  { id: "h-party", kind: "hat", name: "Coif de petrecere", price: 20 },
+  { id: "h-cap", kind: "hat", name: "Șapcă", price: 25 },
+  { id: "h-wizard", kind: "hat", name: "Pălărie de vrăjitor", price: 60 },
+  { id: "h-crown", kind: "hat", name: "Coroană", price: 100 },
+  { id: "g-round", kind: "glasses", name: "Ochelari rotunzi", price: 25 },
+  { id: "g-sun", kind: "glasses", name: "Ochelari de soare", price: 35 },
+];
+const shopItem = id => SHOP.find(i => i.id === id);
+const wallet = () => Math.max(0, totalStars - shop.spent);
+const boboCol = (w = shop.wear) => (shopItem(w.color) || SHOP[0]).col;
+const HAT_SVG = {
+  "h-party": `<path d="M62 34l18-46 18 46z" fill="#ff4fa3"/><path d="M68 20l24 0M65 28l30 0" stroke="#ffc93c" stroke-width="4"/><circle cx="80" cy="-14" r="7" fill="#ffc93c"/>`,
+  "h-cap": `<path d="M30 52q4-40 50-40t50 40z" fill="#e3342f"/><path d="M80 50q42-6 62 8q-30 6-62 2z" fill="#b8231f"/><circle cx="80" cy="14" r="5" fill="#b8231f"/>`,
+  "h-wizard": `<path d="M48 40l36-62 30 62z" fill="#7044d6"/><path d="M36 42h92" stroke="#4a2a9e" stroke-width="10" stroke-linecap="round"/><path d="M84 -4l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#ffc93c"/>`,
+  "h-crown": `<path d="M46 40l6-34 16 18 12-28 12 28 16-18 6 34z" fill="#ffc93c" stroke="#d99a10" stroke-width="3" stroke-linejoin="round"/><circle cx="80" cy="30" r="5" fill="#e3342f"/><circle cx="60" cy="33" r="4" fill="#2f7cf6"/><circle cx="100" cy="33" r="4" fill="#20b26b"/>`,
+};
+const GLASS_SVG = {
+  "g-round": `<g fill="none" stroke="#1d2a44" stroke-width="4"><circle cx="60" cy="84" r="15"/><circle cx="100" cy="84" r="15"/><path d="M75 84h10M45 82l-16-6M115 82l16-6"/></g>`,
+  "g-sun": `<path d="M40 74h80v6q0 20-20 20h-4q-14 0-16-14q-2 14-16 14h-4q-20 0-20-20z" fill="#1d2a44"/><path d="M48 80l10-3M88 80l10-3" stroke="#fff" stroke-width="3" opacity=".55"/>`,
+};
+const MAP_STEP = 12, MAP_PER = 6;
+const REGIONS = [
+  { name: "Pădurea fermecată", col: "#20b26b", reward: "h-party" },
+  { name: "Lacul albastru", col: "#2f7cf6", reward: "g-round" },
+  { name: "Muntele înalt", col: "#7d8aa3", reward: "h-cap" },
+  { name: "Deșertul de aur", col: "#e0a400", reward: "g-sun" },
+  { name: "Vulcanul", col: "#e3342f", reward: "h-wizard" },
+  { name: "Castelul din nori", col: "#8b5cf6", reward: "h-crown" },
+];
+const MAP_LEN = REGIONS.length * MAP_PER;
+const mapStepOf = stars => Math.floor(stars / MAP_STEP);
+function syncMapRewards() {
+  const got = [], step = mapStepOf(totalStars);
+  REGIONS.forEach((r, i) => { if (step >= (i + 1) * MAP_PER && !shop.owned.includes(r.reward)) { shop.owned.push(r.reward); got.push(r.reward); } });
+  if (got.length) save("bobo-shop", shop);
+  return got;
+}
+function renderMap() {
+  const step = mapStepOf(totalStars), lap = Math.floor(step / MAP_LEN), pos = step % MAP_LEN, left = MAP_STEP - totalStars % MAP_STEP;
+  const Wm = 1000, rowH = 110, Hm = REGIONS.length * rowH + 30, pts = [];
+  for (let r = 0; r < REGIONS.length; r++) for (let k = 0; k < MAP_PER; k++) {
+    const kk = r % 2 ? MAP_PER - 1 - k : k;
+    pts.push([90 + kk * (Wm - 180) / (MAP_PER - 1), Hm - 70 - r * rowH]);
+  }
+  let path = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i]; path += y0 === y1 ? ` L${x1} ${y1}` : ` C${x0 + (x0 > Wm / 2 ? 80 : -80)} ${y0} ${x1 + (x1 > Wm / 2 ? 80 : -80)} ${y1} ${x1} ${y1}`; }
+  const bands = REGIONS.map((r, i) => `<rect x="10" y="${Hm - 70 - i * rowH - rowH / 2}" width="${Wm - 20}" height="${rowH - 6}" rx="26" fill="${r.col}" opacity=".16"/>
+    <text x="${i % 2 ? Wm - 40 : 40}" y="${Hm - 70 - i * rowH - rowH / 2 + 26}" text-anchor="${i % 2 ? "end" : "start"}" font-size="20" font-weight="800" fill="${r.col}">${r.name}</text>`).join("");
+  const nodes = pts.map(([x, y], i) => {
+    const done = i < pos, r = Math.floor(i / MAP_PER), chest = (i + 1) % MAP_PER === 0;
+    if (chest) { const open = pos >= i + 1, it = shopItem(REGIONS[r].reward);
+      return `<g transform="translate(${x} ${y})"><rect x="-26" y="-18" width="52" height="36" rx="8" fill="${open ? "#ffc93c" : "#a0703c"}" stroke="#5a3a1a" stroke-width="4"/><path d="M-26 -4h52" stroke="#5a3a1a" stroke-width="4"/><circle r="5" cy="-4" fill="#5a3a1a"/>${open ? `<text y="40" text-anchor="middle" font-size="15" font-weight="700" fill="#1d2a44">${it.name}</text>` : ""}</g>`; }
+    return `<circle cx="${x}" cy="${y}" r="16" fill="${done ? REGIONS[r].col : "#fff"}" stroke="${REGIONS[r].col}" stroke-width="5"/>${done ? `<path transform="translate(${x} ${y}) scale(.55)" d="${starPath(0, 0, 16)}" fill="#fff"/>` : ""}`;
+  }).join("");
+  const [bx, by] = pts[Math.min(pos, pts.length - 1)];
+  $("mapSvg").setAttribute("viewBox", `0 0 ${Wm} ${Hm}`);
+  $("mapSvg").innerHTML = `${bands}<path d="${path}" fill="none" stroke="#c9b79c" stroke-width="16" stroke-linecap="round"/><path d="${path}" fill="none" stroke="#fff" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/>${nodes}
+    <g class="mapBobo" transform="translate(${bx - 42} ${by - 92}) scale(.52)">${boboSVG()}</g>`;
+  $("mapInfo").innerHTML = `${lap ? `Runda ${lap + 1} · ` : ""}Pasul <b>${pos}</b> din ${MAP_LEN} · ${REGIONS[Math.min(REGIONS.length - 1, Math.floor(pos / MAP_PER))].name}<br>Încă <b>${left} ★</b> până la pasul următor. Fiecare ${MAP_STEP} stele = un pas. La fiecare cufăr primești un cadou pentru Bobo!`;
+}
+function renderShop() {
+  $("shopWallet").innerHTML = `Ai <b>${wallet()} ★</b> de cheltuit`;
+  $("shopBobo").innerHTML = boboSVG();
+  const kinds = [["color", "Culori"], ["hat", "Pălării"], ["glasses", "Ochelari"]];
+  $("shopList").innerHTML = kinds.map(([k, t]) => `<h2>${t}</h2><div class="cards">${SHOP.filter(i => i.kind === k).map(i => {
+    const own = shop.owned.includes(i.id), wear = shop.wear[k] === i.id || (k === "color" && shop.wear.color === i.id), free = REGIONS.find(r => r.reward === i.id);
+    const pv = { ...shop.wear, [k]: i.id };
+    const btn = wear ? (k === "color" ? `<button disabled>Îl porți</button>` : `<button data-off="${k}">Scoate</button>`) : own ? `<button data-wear="${i.id}">Poartă</button>`
+      : `<button data-buy="${i.id}" ${wallet() < i.price ? "disabled" : ""}>Cumpără · ${i.price} ★</button>`;
+    return `<div class="card"><svg viewBox="0 0 160 160" style="background:#eef6ff">${boboSVG(null, pv)}</svg><h3>${i.name}</h3>${free && !own ? `<p><small>sau gratis în cufărul de la ${free.name}</small></p>` : ""}${btn}</div>`;
+  }).join("")}</div>`).join("");
+  bobo3d.setWear(shop.wear);
+}
+$("shopList").addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.buy) { const i = shopItem(t.dataset.buy); if (wallet() >= i.price && !shop.owned.includes(i.id)) { shop.spent += i.price; shop.owned.push(i.id); shop.wear[i.kind] = i.id; tone([660, 880, 1046], .1); } }
+  if (t.dataset.wear) { const i = shopItem(t.dataset.wear); shop.wear[i.kind] = i.id; tone([880], .08); }
+  if (t.dataset.off) shop.wear[t.dataset.off] = null;
+  save("bobo-shop", shop); renderShop();
+});
+$("openMap").onclick = () => { renderMap(); show("mapS"); };
+$("openShop").onclick = () => { renderShop(); show("shopS"); };
+$("closeMap").onclick = () => { renderHome(); show("home"); };
+$("closeShop").onclick = () => { renderHome(); show("home"); };
 
 // ---------- Părinți ----------
 function seg(el, opts, cur, set) {
@@ -2514,7 +2749,10 @@ function seg(el, opts, cur, set) {
 }
 function renderParents() {
   seg($("segReps"), [[5, "5"], [8, "8"], [10, "10"], [12, "12"]], cfg.reps, v => cfg.reps = +v);
-  seg($("segLevel"), [["1", "Ușor"], ["0", "Normal"]], cfg.easy ? "1" : "0", v => cfg.easy = v === "1");
+  seg($("segLevel"), [["auto", "Automat"], ["easy", "Ușor"], ["normal", "Normal"]], cfg.level, v => cfg.level = v);
+  seg($("segBobo3d"), [["1", "Da"], ["0", "Nu"]], cfg.bobo3d ? "1" : "0", v => cfg.bobo3d = v === "1");
+  seg($("segDuoP"), [["coop", "Împreună"], ["race", "Pe întrecere"]], cfg.duoMode, v => cfg.duoMode = v);
+  $("calInfo").textContent = cal ? `Ultima calibrare: ${new Date(cal.date).toLocaleDateString("ro-RO", { day: "numeric", month: "long" })}${cfg.calNow ? " · se reface la următorul antrenament" : ""}.` : "Încă nu s-a făcut. Se face singură la primul antrenament.";
   seg($("segVoice"), [["1", "Da"], ["0", "Nu"]], cfg.voice ? "1" : "0", v => cfg.voice = v === "1");
   seg($("segLines"), [["1", "Arată"], ["0", "Ascunde"]], cfg.lines ? "1" : "0", v => cfg.lines = v === "1");
   seg($("segDots"), [["1", "Arată"], ["0", "Ascunde"]], cfg.dots ? "1" : "0", v => cfg.dots = v === "1");
@@ -2533,11 +2771,21 @@ function renderParents() {
   }) : [Object.assign(document.createElement("tr"), { innerHTML: '<td colspan="6">Niciun antrenament încă.</td>' })]));
 }
 $("exChecks").addEventListener("change", e => { const id = e.target.dataset.ex; if (id) { cfg.on[id] = e.target.checked; save("bobo-cfg", cfg); } });
+$("reCal").onclick = () => { cfg.calNow = true; save("bobo-cfg", cfg); renderParents(); };
+$("resetLvl").onclick = () => { adapt = {}; save("bobo-adapt", adapt); $("resetLvl").textContent = "Gata, resetate"; };
 $("openParents").onclick = () => { renderParents(); show("parents"); };
 $("closeParents").onclick = () => { renderHome(); show("home"); };
-function show(id) { ["home", "parents"].forEach(s => $(s).hidden = s !== id); $("stage").hidden = id !== "stage"; }
+function show(id) { ["home", "parents", "mapS", "shopS"].forEach(s => $(s).hidden = s !== id); $("stage").hidden = id !== "stage"; place3d(id); }
+function place3d(id) {
+  const on = cfg.bobo3d && bobo3d.available, small = innerWidth < 640;
+  const spots = { home: ["boboHome3d", "boboHome", small ? 110 : 140], shopS: ["shopBobo3d", "shopBobo", small ? 150 : 200], stage: ["coach3d", "coachSvg", small ? 86 : 116] };
+  for (const [k, [c, svg]] of Object.entries(spots)) { $(c).hidden = !(on && k === id); $(svg).style.display = on && k === id ? "none" : ""; }
+  bobo3d.setWear(shop.wear);
+  if (on && spots[id]) bobo3d.attach($(spots[id][0]), spots[id][2]); else bobo3d.attach(null);
+}
 
 function syncToggles() { $("togLines").setAttribute("aria-pressed", cfg.lines ? "true" : "false"); $("togDots").setAttribute("aria-pressed", cfg.dots ? "true" : "false"); }
+$("calSkip").onclick = () => { if (phase === "calib" && calib && !calib.doneAt) calibDone(true); };
 $("togLines").onclick = () => { cfg.lines = !cfg.lines; save("bobo-cfg", cfg); syncToggles(); };
 $("togDots").onclick = () => { cfg.dots = !cfg.dots; save("bobo-cfg", cfg); syncToggles(); };
 syncToggles();
@@ -2702,6 +2950,89 @@ const fx = (() => {
   };
 })();
 
+// ---------- Bobo 3D animat ----------
+const bobo3d = (() => {
+  const off = { available: false, attach() {}, frame() {}, jump() {}, cheer() {}, setWear() {} };
+  let R;
+  try { R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch { return off; }
+  if (!R.getContext()) return off;
+  R.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); R.setClearColor(0x000000, 0);
+  R.outputColorSpace = THREE.SRGBColorSpace;
+  const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(30, 1, .1, 50);
+  C.position.set(0, .45, 8.4); C.lookAt(0, .25, 0);
+  S.environment = new THREE.PMREMGenerator(R).fromScene(new RoomEnvironment(), .02).texture;
+  S.add(new THREE.HemisphereLight(0xffffff, 0xa9c8ff, 1.3));
+  const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2.5, 4, 5); S.add(key);
+  const M = (c, r = .45, m = 0) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
+  const skin = M(0xff8a3d, .42), dark = M(0x1d2a44, .3), white = M(0xffffff, .15), blue = M(0x2f7cf6, .35), cheekM = M(0xffb07a, .7);
+  const root = new THREE.Group(), body = new THREE.Group(); S.add(root); root.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), skin); body.add(head);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(1.03, .11, 16, 64, Math.PI * .92), blue);
+  band.rotation.set(-.42, 0, Math.PI * .04); body.add(band);
+  for (const s of [-1, 1]) {
+    const curve = new THREE.QuadraticBezierCurve3(new THREE.Vector3(s * .92, -.1, 0), new THREE.Vector3(s * 1.5, .0, 0), new THREE.Vector3(s * 1.22, .62, 0));
+    const ear = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, .13, 12), skin); body.add(ear);
+    const tip = new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 12), skin); tip.position.set(s * 1.22, .62, 0); body.add(tip);
+    const ck = new THREE.Mesh(new THREE.SphereGeometry(.14, 16, 12), cheekM); ck.scale.set(1, .7, .35); ck.position.set(s * .58, -.3, .8); body.add(ck);
+  }
+  const eyes = new THREE.Group(); body.add(eyes);
+  for (const s of [-1, 1]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(.2, 24, 16), white); e.position.set(s * .36, .06, .88); e.scale.z = .6; eyes.add(e);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(.105, 16, 12), dark); p.position.set(s * .36 + .02, .04, 1.0); eyes.add(p);
+  }
+  const mouth = new THREE.Mesh(new THREE.TorusGeometry(.2, .045, 10, 24, Math.PI), dark); mouth.rotation.set(-.25, 0, Math.PI); mouth.position.set(0, -.26, .94); body.add(mouth);
+  const arms = [-1, 1].map(s => {
+    const g = new THREE.Group(); g.position.set(s * .82, -.38, .15);
+    const h = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 12), skin); h.position.set(s * .32, -.25, 0); g.add(h);
+    body.add(g); return g;
+  });
+  const feet = [-1, 1].map(s => { const f = new THREE.Mesh(new THREE.SphereGeometry(.28, 20, 14), skin); f.scale.set(1.15, .55, 1.4); f.position.set(s * .42, -1.02, .12); root.add(f); return f; });
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 32), new THREE.MeshBasicMaterial({ color: 0x1d2a44, transparent: true, opacity: .14 }));
+  shadow.rotation.x = -Math.PI / 2; shadow.position.y = -1.2; S.add(shadow);
+  const acc = new THREE.Group(); body.add(acc);
+  const gold = M(0xffc93c, .25, .8);
+  function build(w) {
+    acc.clear();
+    if (w.hat === "h-party") { const c = new THREE.Mesh(new THREE.ConeGeometry(.36, .95, 24), M(0xff4fa3, .4)); c.position.set(0, 1.32, 0); c.rotation.z = -.12; acc.add(c); const b = new THREE.Mesh(new THREE.SphereGeometry(.13, 16, 12), M(0xffc93c, .4)); b.position.set(.1, 1.82, 0); acc.add(b); }
+    if (w.hat === "h-cap") { const red = M(0xe3342f, .45); const c = new THREE.Mesh(new THREE.SphereGeometry(1.05, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2.4), red); c.position.y = .05; acc.add(c); const br = new THREE.Mesh(new THREE.CylinderGeometry(.62, .62, .06, 32), M(0xb8231f, .45)); br.scale.set(1, 1, .75); br.position.set(0, .62, .72); br.rotation.x = .35; acc.add(br); }
+    if (w.hat === "h-wizard") { const pm = M(0x7044d6, .5); const c = new THREE.Mesh(new THREE.ConeGeometry(.66, 1.6, 32), pm); c.position.set(0, 1.55, 0); c.rotation.z = .14; acc.add(c); const br = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, .07, 40), M(0x4a2a9e, .5)); br.position.y = .82; acc.add(br); const st = new THREE.Mesh(new THREE.OctahedronGeometry(.16), gold); st.position.set(.12, 1.6, .5); acc.add(st); }
+    if (w.hat === "h-crown") { const ring = new THREE.Mesh(new THREE.CylinderGeometry(.58, .62, .34, 32, 1, true), gold); ring.position.y = 1.0; acc.add(ring); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2, sp = new THREE.Mesh(new THREE.ConeGeometry(.11, .32, 8), gold); sp.position.set(Math.sin(a) * .58, 1.32, Math.cos(a) * .58); acc.add(sp); } const gem = new THREE.Mesh(new THREE.SphereGeometry(.09, 12, 8), M(0xe3342f, .2)); gem.position.set(0, 1.0, .62); acc.add(gem); }
+    if (w.glasses === "g-round") { for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.TorusGeometry(.25, .035, 8, 32), dark); r.position.set(s * .36, .06, 1.02); acc.add(r); } const br = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, .22, 8), dark); br.rotation.z = Math.PI / 2; br.position.set(0, .08, 1.05); acc.add(br); }
+    if (w.glasses === "g-sun") { for (const s of [-1, 1]) { const d = new THREE.Mesh(new THREE.CylinderGeometry(.27, .27, .05, 32), M(0x1d2a44, .1, .3)); d.rotation.x = Math.PI / 2; d.scale.set(1.15, 1, .85); d.position.set(s * .37, .06, 1.04); acc.add(d); } const br = new THREE.Mesh(new THREE.BoxGeometry(.24, .05, .05), dark); br.position.set(0, .12, 1.06); acc.add(br); }
+  }
+  let host = null, jumpT = -1e9, cheerT = -1e9, wearKey = "";
+  return {
+    available: true,
+    attach(el, px) {
+      host = el; if (!el) return;
+      if (R.domElement.parentNode !== el) el.appendChild(R.domElement);
+      R.setSize(px, px, false); R.domElement.style.width = R.domElement.style.height = px + "px";
+    },
+    setWear(w) {
+      const k = JSON.stringify(w); if (k === wearKey) return; wearKey = k;
+      skin.color.set(boboCol(w)); build(w);
+    },
+    jump() { jumpT = performance.now(); },
+    cheer() { cheerT = performance.now(); },
+    frame(now) {
+      if (!host || !host.isConnected || host.hidden || host.offsetParent === null) return;
+      const t = now / 1000, dance = typeof music !== "undefined" && music.on;
+      let y = Math.sin(t * 2.2) * .05, sq = 1, rotY = Math.sin(t * .7) * .3, rotZ = 0, aL = .2 + Math.sin(t * 2.2) * .1, aR = aL;
+      const kj = (now - jumpT) / 650;
+      if (kj >= 0 && kj < 1) { y += Math.sin(kj * Math.PI) * 1.0; sq = kj < .15 ? 1 - kj * 1.2 : kj > .85 ? 1 - (1 - kj) * 1.2 : 1.08; aL = aR = 2.3 * Math.sin(kj * Math.PI); }
+      if (dance) { const b = t * 6.2; rotZ = Math.sin(b) * .2; y += Math.abs(Math.sin(b)) * .18; aL = 1.2 + Math.sin(b) * 1.0; aR = 1.2 - Math.sin(b) * 1.0; rotY = Math.sin(b / 2) * .4; }
+      const kc = (now - cheerT) / 1600;
+      if (kc >= 0 && kc < 1) { rotY = kc * Math.PI * 2; y += Math.sin(kc * Math.PI * 3) * .3 + .2; aL = aR = 2.5; }
+      root.position.y = y; body.rotation.set(0, rotY, rotZ); body.scale.set(1 + (1 - sq) * .6, sq, 1 + (1 - sq) * .6);
+      arms[0].rotation.z = -aL; arms[1].rotation.z = aR;
+      eyes.scale.y = (t % 3.4) < .12 ? .15 : 1;
+      const say = document.getElementById("say"); mouth.scale.y = say && say.classList.contains("on") ? 1 + Math.abs(Math.sin(t * 14)) * .9 : 1;
+      shadow.scale.setScalar(1 - Math.min(.5, y * .4)); shadow.material.opacity = .14 - Math.min(.08, y * .06);
+      R.render(S, C);
+    },
+  };
+})();
+
 // ---------- Camera și MediaPipe ----------
 const video = $("video");
 let landmarker = null, camReady = false;
@@ -2765,7 +3096,7 @@ function renderDots() { $("dots").innerHTML = plan.map((_, i) => `<i class="${i 
 function msg(html) { $("msgBody").innerHTML = html; $("msg").hidden = !html; }
 let sayTimer = 0;
 function coachSay(t, ms = 2200) { const el = $("say"); el.textContent = t; el.classList.add("on"); clearTimeout(sayTimer); sayTimer = setTimeout(() => el.classList.remove("on"), ms); }
-function coachJump() { const c = $("coach"); c.classList.remove("jump"); void c.offsetWidth; c.classList.add("jump"); }
+function coachJump() { const c = $("coach"); c.classList.remove("jump"); void c.offsetWidth; c.classList.add("jump"); bobo3d.jump(); }
 
 function setPhase(p) {
   phase = p; phaseAt = performance.now();
@@ -2780,25 +3111,36 @@ function setPhase(p) {
       speak("Salut! Fă câțiva pași înapoi, să te văd tot, de la cap la picioare.");
     }
   }
+  if (p === "calib") calibStart();
   if (p === "intro") {
     exActive = 0;
     fx.clearHero();
-    ex = EX[plan[idx]]; st = {}; count = 0; target = ex.target(cfg);
+    ex = EX[plan[idx]]; st = {}; count = 0;
+    curLvl = levelFor(plan[idx]); curEasy = curLvl === 0; helped = false; missCount = 0;
+    target = ex.target({ ...cfg, easy: curEasy }); if (curLvl === 2) target = Math.round(target * 1.25);
     $("exName").textContent = ex.name; $("missionFig").innerHTML = exIcon(plan[idx]);
     $("cnt").textContent = 0; $("cntOf").textContent = ex.hold ? `din ${target} ținute` : "din " + target;
     $("counter").style.setProperty("--p", 0); $("counter").style.setProperty("--c", ex.color);
     $("hud").hidden = false; $("coach").hidden = false; setHint(ex.short); renderDots();
     const setup = ex.setup ? `<p style="margin-top:8px;color:#1d2a44"><b>${ex.setup}</b></p><p style="margin-top:10px">Pornim singuri în <b id="prepN"></b> secunde.</p>` : "";
-    msg(`<h2>${ex.name}</h2><svg viewBox="0 0 100 120" style="width:120px;height:144px;background:${ex.bg};border-radius:20px;margin:8px auto;display:block">${exIcon(plan[idx])}</svg><p>${ex.short}</p>${ex.hold ? `<p style="margin-top:6px">Ții poziția <b>${holdSec()} secunde</b>, de <b>${target}</b> ori.</p>` : ""}${setup}`);
+    msg(`<h2>${ex.name}</h2><svg viewBox="0 0 100 120" style="width:120px;height:144px;background:${ex.bg};border-radius:20px;margin:8px auto;display:block">${exIcon(plan[idx])}</svg><p>${ex.short}</p>${ex.hold ? `<p style="margin-top:6px">Ții poziția <b>${holdSec()} secunde</b>, de <b>${target}</b> ori.</p>` : ""}${ex.duo && duoRace() ? `<p style="margin-top:8px"><b>Pe întrecere:</b> cine termină primul partea lui câștigă!</p>` : ""}${fixedLevel(plan[idx]) ? "" : `<p class="lvlp">Nivel: <b>${LVL_NAME[curLvl]}</b>${cfg.level === "auto" ? " · se potrivește singur" : ""}</p>`}${setup}`);
     st.prep = ex.setup ? (ex.floor ? 15000 : 6000) : 0;
     if (ex.setup) $("prepN").textContent = Math.ceil((3500 + st.prep) / 1000);
     speak(ex.setup ? ex.how + " " + ex.setup : ex.how);
   }
-  if (p === "go") { msg(""); coachSay(["Hai că poți!", "Sunt aici cu tine!", "Începem!"][(Math.random() * 3) | 0]); }
+  if (p === "go") { msg(""); lastProgT = performance.now(); coachSay(["Hai că poți!", "Sunt aici cu tine!", "Începem!"][(Math.random() * 3) | 0]); }
   if (p === "done") {
+    adaptAfter(true);
     session.items.push({ id: plan[idx], reps: count, target, secs: Math.round(exActive / 1000) });
-    msg(`<h2 style="font-size:46px;color:${ex.color}">Bravo!</h2><p>Ai terminat „${ex.name}” în <b>${fmt(Math.round(exActive / 1000))}</b>.</p>`);
-    tone([660, 880], .14); speak("Bravo!");
+    if (ex.duo && st.winner != null) {
+      const w = session.duoWins || [0, 0];
+      msg(`<h2 style="font-size:42px;color:${PC[st.winner]}">Câștigă Jucătorul ${st.winner + 1}!</h2><p>Scor: <b style="color:${PC[0]}">${w[0]}</b> – <b style="color:${PC[1]}">${w[1]}</b></p>`);
+      tone([660, 880, 1046], .14); speak(`Câștigă jucătorul ${st.winner + 1}! Bravo amândurora!`);
+    } else {
+      msg(`<h2 style="font-size:46px;color:${ex.color}">Bravo!</h2><p>Ai terminat „${ex.name}” în <b>${fmt(Math.round(exActive / 1000))}</b>.</p>`);
+      tone([660, 880], .14); speak("Bravo!");
+    }
+    bobo3d.cheer();
   }
   if (p === "rest") {
     fx.clearHero();
@@ -2807,19 +3149,23 @@ function setPhase(p) {
     speak("Pauză. Respiră adânc.");
   }
 }
-const holdSec = () => cfg.easy ? Math.max(3, cfg.holdSec - 2) : cfg.holdSec;
+const holdSec = () => curEasy ? Math.max(3, cfg.holdSec - 2) : cfg.holdSec;
 function setHint(t) { if (t !== hintText) { hintText = t; $("hint").textContent = t; } }
 function nextExercise() { idx++; if (idx < plan.length) setPhase("intro"); else finish(false); }
 
 function finish(stopped) {
   music.stop();
+  if (phase === "go") adaptAfter(false);
   if (phase === "go" && count > 0) session.items.push({ id: plan[idx], reps: count, target, secs: Math.round(exActive / 1000) });
+  if (phase === "calib") { $("calSkip").hidden = true; calib = null; }
   phase = "idle"; $("hud").hidden = true; $("coach").hidden = true;
   const secs = Math.round((performance.now() - session.start) / 1000);
   if (session.items.length) {
     journal.push({ date: session.date, secs, active: Math.round(session.active / 1000), items: session.items, stars: session.stars, series: session.series });
     journal = journal.slice(-300); save("bobo-journal", journal);
+    const before = mapStepOf(totalStars);
     totalStars += session.stars; save("bobo-stars", totalStars);
+    session.mapGain = mapStepOf(totalStars) - before; session.gifts = syncMapRewards();
   }
   const done = session.items.filter(i => i.reps >= i.target), days = streak();
   const next = [3, 7, 14, 30].find(n => n > days);
@@ -2830,6 +3176,9 @@ function finish(stopped) {
     <p>${session.stars === 1 ? "stea adunată" : "stele adunate"}</p>
     <div class="moved">⏱ <b>${fmtLong(Math.round(session.active / 1000))}</b> de mișcare <span>(fără pauze)</span></div>
     ${streakTxt ? `<div class="streak">${streakTxt}</div>` : ""}
+    ${session.duoWins ? `<div class="moved">Scor final: <b style="color:${PC[0]}">Jucătorul 1 · ${session.duoWins[0]}</b> – <b style="color:${PC[1]}">${session.duoWins[1]} · Jucătorul 2</b>${session.duoWins[0] === session.duoWins[1] ? " · Egalitate!" : ""}</div>` : ""}
+    ${session.mapGain > 0 ? `<div class="streak">Bobo a înaintat pe hartă: +${session.mapGain} ${session.mapGain === 1 ? "pas" : "pași"}!</div>` : ""}
+    ${(session.gifts || []).map(g => `<div class="streak">Cadou din cufăr: ${shopItem(g).name}!</div>`).join("")}
     ${done.length ? `<div class="stickers">${done.map(i => `<svg viewBox="0 0 100 120">${exIcon(i.id)}</svg>`).join("")}</div>` : ""}
     <p style="margin-top:12px"><button class="big" id="homeBtn">Acasă</button></p>`);
   if (session.stars > 0) {
@@ -2837,22 +3186,30 @@ function finish(stopped) {
     let k = 0; const it = setInterval(() => { k++; const el = $("starCount"); if (!el || k > session.stars) return clearInterval(it); el.textContent = k; tone([700 + k * 25], .06, "sine"); }, Math.max(40, 900 / session.stars));
   } else $("starCount").textContent = 0;
   $("homeBtn").onclick = () => { fx.clearAll(); msg(""); stopCam(); renderHome(); show("home"); };
+  bobo3d.cheer();
   if (!stopped) { fanfare(); speak("Felicitări! Ai terminat antrenamentul! Ești un campion!"); }
 }
 $("stop").onclick = () => { if (phase === "idle") { fx.clearAll(); msg(""); stopCam(); renderHome(); show("home"); } else finish(true); };
 
 const CHEERS = ["Bravo!", "Super!", "Excelent!", "Așa da!", "Wow!", "Campion!"];
 const ctl = {
-  get now() { return performance.now(); }, get easy() { return cfg.easy; }, get VW() { return VW; }, get VH() { return VH; },
+  get now() { return performance.now(); }, get easy() { return curEasy; }, get VW() { return VW; }, get VH() { return VH; },
   get W() { return W; }, get H() { return H; }, get scale() { return scale; }, get holdSec() { return holdSec(); }, dt: 0, toScreen,
   get count() { return count; }, get target() { return target; },
   hint: setHint,
   say: t => coachSay(t),
   sfx: name => SFX[name] && SFX[name](),
-  miss(t) { coachSay(t, 1800); tone([220, 160], .16, "triangle"); },
+  win(i, at) {
+    if (phase !== "go") return;
+    session.duoWins = session.duoWins || [0, 0]; session.duoWins[i]++;
+    count = target; session.stars += 2; lastProgT = performance.now(); $("cnt").textContent = count; $("counter").style.setProperty("--p", 1);
+    const p = at || (body && body.sh); if (p) { const s = toScreen(p); fx.burst(s.x, s.y, new THREE.Color(PC[i]).getHex()); }
+    setPhase("done");
+  },
+  miss(t) { missCount++; coachSay(t, 1800); tone([220, 160], .16, "triangle"); },
   rep(at) {
     if (phase !== "go") return;
-    count++; session.stars++;
+    count++; session.stars++; lastProgT = performance.now();
     $("cnt").textContent = count;
     const el = $("counter"); el.style.setProperty("--p", count / target); el.classList.remove("bump"); void el.offsetWidth; el.classList.add("bump");
     tone([660 + count * 20, 990 + count * 20], .12);
@@ -2893,9 +3250,10 @@ function handlePose(lm, now) {
     const vis = i => (smooth[i].visibility ?? 1) > VIS, el = $("parts");
     const html = PARTS.map(([n, ids]) => `<span class="${ids.every(vis) ? "ok" : ""}">${n}</span>`).join("")
       + (now - phaseAt > 8000 ? `<p style="width:100%;margin-top:10px"><button id="anyway">Continuă oricum</button></p>` : "");
-    if (el && el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; const any = $("anyway"); if (any) any.onclick = () => setPhase("intro"); }
-    if (PARTS.every(([, ids]) => ids.every(vis))) { okSince = okSince || now; if (now - okSince > 1200) { tone([784, 1046]); setPhase("intro"); } } else okSince = 0;
-  } else if (phase === "go") ex.update(body, st, ctl);
+    if (el && el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; const any = $("anyway"); if (any) any.onclick = () => setPhase(needCal() ? "calib" : "intro"); }
+    if (PARTS.every(([, ids]) => ids.every(vis))) { okSince = okSince || now; if (now - okSince > 1200) { tone([784, 1046]); setPhase(needCal() ? "calib" : "intro"); } } else okSince = 0;
+  } else if (phase === "calib") calibUpdate(body, dt);
+  else if (phase === "go") ex.update(body, st, ctl);
 }
 function handleDuo(list, now) {
   const dt = Math.min((now - (lastPose || now)) / 1000, .2); lastPose = now; ctl.dt = dt;
@@ -2938,6 +3296,7 @@ let lastVT = -1;
 function loop(now) {
   requestAnimationFrame(loop);
   fx.frame(now);
+  bobo3d.frame(now);
   const dLoop = Math.min(now - (lastLoopT || now), 250); lastLoopT = now;
   if ($("stage").hidden) return;
   if (phase === "go" && session) {
@@ -2952,6 +3311,10 @@ function loop(now) {
     else handlePose(r.landmarks && r.landmarks[0] ? r.landmarks[0] : null, now);
   }
   const t = now - phaseAt;
+  if (phase === "calib" && calib && calib.doneAt && now - calib.doneAt > 2600) { calib = null; setPhase("intro"); }
+  if (phase === "go" && ex && !curEasy && !ex.hold && cfg.level === "auto" && !fixedLevel(plan[idx]) && now - lastProgT > 14000) {
+    curEasy = true; helped = true; lastProgT = now; coachSay("Te ajut: acum e mai ușor!", 2600); speak("Te ajut puțin. Acum e mai ușor!");
+  }
   if (phase === "intro") {
     const T0 = 3500 + (st.prep || 0), pn = $("prepN");
     if (pn && t < T0) { const v = String(Math.ceil((T0 - t) / 1000) + 3); if (pn.textContent !== v) pn.textContent = v; }
@@ -2968,6 +3331,7 @@ function loop(now) {
     duoSm.forEach((q, i) => { if (q) drawSkel(q, makeBody(q), PC[i], i); });
   } else if (body && smooth) {
     drawSkel(smooth, body, ex && phase === "go" ? ex.color : "#ff8a3d", -1);
+    if (phase === "calib") drawCalib(ctx);
     if (phase === "go" && ex) ex.draw(ctx, body, st, ctl);
     if (phase === "go" && music.on) drawBeat(ctx, ctl);
   }
@@ -2994,6 +3358,7 @@ function drawSkel(sm, b, col, tag) {
   }
 }
 renderHome();
+place3d("home");
 requestAnimationFrame(loop);
 </script>
 </body>

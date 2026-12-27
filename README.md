@@ -31,6 +31,16 @@ Seria **Oglinda** are jocuri în care copiezi poza din oglindă: Oglinda (pozele
 
 A șasea serie, **Jocuri în doi**, e pentru doi copii sau copil și părinte, unul lângă altul. Camera urmărește doi jucători deodată (1 albastru, 2 portocaliu). Jucătorii nu se ating: fiecare face mișcarea lui, cu obiectele lui, iar ce fac amândoi se adună într-o construcție comună. Jocurile sunt Turnul în doi (atingi cărămida de lângă tine), Podul prieteniei (brațele în T pun scânduri de pe fiecare mal), Focul de tabără (tai lemne cu mâinile sus–jos), Grădina noastră (genuflexiuni care plantează flori), Balonul cu aer cald (genunchii sus pompează) și Barca cu vâsle (vâslești dintr-o parte în alta). Un jucător nu poate lua mai mult de 2 mișcări avans (3 pe nivelul ușor), așa că terminați împreună.
 
+În modul **Pe întrecere** (se alege în capul seriei sau din panoul pentru părinți) nu mai e limită de avans: câștigă cine termină primul partea lui, iar la final apare scorul pe toată seria.
+
+**Nivel automat.** La primul antrenament (și apoi o dată la 30 de zile) Bobo face o scurtă calibrare: stai drept, brațele sus, genuflexiune, genunchiul sus. Exercițiile la care copilul are mișcare mai mică pornesc pe nivelul ușor. Apoi fiecare exercițiu are nivelul lui (ușor, normal, greu): după 2 reușite curate urcă un nivel (greu = cu 25% mai multe repetări), iar dacă e oprit devreme coboară. Dacă 14 secunde nu iese nicio repetare, Bobo îl face mai ușor pe loc. Seria pentru spate și exercițiile de ținut nu se schimbă singure. Din panoul pentru părinți se poate alege Automat, Ușor sau Normal, se poate reface calibrarea și se pot reseta nivelurile.
+
+**Harta aventurii.** Fiecare 12 stele mută pe Bobo un pas pe hartă: 36 de pași prin 6 ținuturi (Pădurea fermecată, Lacul albastru, Muntele înalt, Deșertul de aur, Vulcanul, Castelul din nori). La capătul fiecărui ținut e un cufăr cu un accesoriu gratis.
+
+**Magazinul lui Bobo.** Cu stelele adunate copilul îi cumpără lui Bobo culori, pălării (coif, șapcă, vrăjitor, coroană) și ochelari. Stelele cheltuite nu scad din totalul de pe hartă.
+
+**Bobo 3D.** Bobo e desenat 3D (Three.js) și se animă: se leagănă, sare la fiecare repetare, dansează pe muzică și se bucură la final, cu accesoriile purtate. Se poate opri din panoul pentru părinți („Bobo 3D animat: Nu”); atunci apare Bobo desenat simplu. Dacă telefonul nu are WebGL, apare tot cel simplu.
+
 Din bara de jos, sau din panoul pentru părinți, se pot ascunde liniile de pe corp și punctele de pe mâini și picioare.
 
 Obiectele din joc (buștean, scândură, tobă, gong, clopoțel, baloane, mingi, măr, țintă, monedă, cristal, bulgăre) sunt modelate și randate în Blender și stau în `miscare/img/`. Dacă o imagine nu se încarcă, jocul folosește desenul simplu de rezervă.
