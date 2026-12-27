@@ -121,7 +121,7 @@ table{border-collapse:collapse;font-size:16px}
       <svg class="bobo" viewBox="0 0 160 160" aria-hidden="true" id="boboHome"></svg>
       <div>
         <h1>Socotește cu Bobo</h1>
-        <p>Bobo te vede prin cameră. Răspunzi la calcule cu mâinile și cu sărituri!</p>
+        <p>Bobo te vede prin cameră. Răspunzi cu mâinile și cu sărituri!</p>
         <div class="kids" id="kids"></div>
         <div class="stats">
           <div><b id="stStars">0</b>stele adunate</div>
@@ -140,7 +140,7 @@ table{border-collapse:collapse;font-size:16px}
 <section class="screen" id="parents" hidden>
   <div class="wrap">
     <div class="row" style="justify-content:space-between;margin-bottom:12px"><h1 style="font-size:36px">Pentru părinți</h1><button id="closeParents">Înapoi</button></div>
-    <div class="note">Loc liber în jur, podea care nu alunecă. La broscuță se sare pe loc. Rundele scurte făcute des ajută mai mult decât una lungă.</div>
+    <div class="note">Loc liber în jur, podea care nu alunecă. La broscuță și la „Sari și numără” se sare pe loc. Rundele scurte făcute des ajută mai mult decât una lungă.</div>
     <div class="panel">
       <h2>Copiii</h2>
       <p class="sub">Fiecare copil are nivelul și progresul lui.</p>
@@ -149,6 +149,7 @@ table{border-collapse:collapse;font-size:16px}
     </div>
     <div class="panel">
       <h2>Ce exersează <span id="who1"></span></h2>
+      <div class="row"><span>Cei mici, numerele:</span><span class="seg" id="segMic"></span></div>
       <div class="row"><span>Adunări:</span><span class="seg" id="segAdd"></span></div>
       <div class="row"><span>Înmulțiri:</span><span class="seg" id="segMul"></span></div>
       <p class="sub" id="levelNow"></p>
@@ -160,6 +161,7 @@ table{border-collapse:collapse;font-size:16px}
       <h2>Ce știe <span id="who2"></span></h2>
       <p class="key"><span>neexersat</span><span class="s1">! de repetat</span><span class="s2">✓ știut</span><span class="s3">★ știut și rapid (sub 4 secunde)</span></p>
       <p id="hard" style="margin-top:10px"></p>
+      <div class="maps"><div><h3>Cei mici: numerele</h3><div class="scroll" id="mapMic"></div></div></div>
       <div class="maps"><div><h3>Adunări până la 20</h3><div class="scroll" id="mapAdd"></div></div><div><h3>Înmulțiri</h3><div class="scroll" id="mapMul"></div></div></div>
     </div>
     <div class="panel"><h2>Ultimele runde</h2><div class="scroll"><table class="log"><thead><tr><th>Data</th><th>Joc</th><th>Din prima</th><th>Timp mediu pe răspuns</th></tr></thead><tbody id="log"></tbody></table></div></div>

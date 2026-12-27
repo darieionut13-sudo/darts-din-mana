@@ -135,3 +135,26 @@ export function explain(f) {
   if (b === 9) return `${a} × 10 = ${10 * a}, minus ${a} = ${r}`;
   return `5 × ${b} = ${5 * b}, ${a - 5} × ${b} = ${(a - 5) * b}, împreună ${r}`;
 }
+
+// ---------- Cei mici (4–5 ani): numerele 1–3, apoi 1–5, apoi 1–10 ----------
+export function micMax(p) {
+  if (p.micLevel !== "auto") return +p.micLevel;
+  const all = n => range(1, n).every(i => known(p.mic[i]));
+  return !all(3) ? 3 : !all(5) ? 5 : 10;
+}
+export function micPick(p, from, to, last) {
+  const ns = range(from, to).filter(n => n !== last || from === to), ws = ns.map(n => weight(p.mic[n], 0));
+  let r = Math.random() * ws.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ns.length; i++) { r -= ws[i]; if (r <= 0) return ns[i]; }
+  return ns.at(-1);
+}
+export const near = (n, max, k) => shuffle([n, ...shuffle(range(1, max).filter(x => x !== n)).sort((a, b) => Math.abs(a - n) - Math.abs(b - n)).slice(0, k + 1).sort(() => Math.random() - .5).slice(0, k - 1)]);
+export function micPair(max) {
+  const gap = max <= 3 ? 2 : max <= 5 ? 2 : 3, top = Math.max(4, Math.min(max, 9)), a = 1 + rand(top - gap), b = Math.min(top, a + gap + rand(2));
+  return shuffle([a, b]);
+}
+// Șiruri care se repetă: AB, apoi AAB și ABC; întoarce indicii elementelor, ultimul e răspunsul
+export function pattern(hard) {
+  const u = hard ? [[0, 1], [0, 0, 1], [0, 1, 2]][rand(3)] : [0, 1], n = u.length === 2 ? 5 + rand(2) : 6 + rand(2);
+  return Array.from({ length: n }, (_, i) => u[i % u.length]);
+}

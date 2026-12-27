@@ -11,7 +11,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v, b.v) });
 
 // ---------- Memorie locală ----------
-const newKid = name => ({ name, stats: {}, addLevel: "auto", tables: [], stars: 0, log: [], best: {} });
+const newKid = name => ({ name, stats: {}, addLevel: "auto", tables: [], stars: 0, log: [], best: {}, mic: {}, micLevel: "auto" });
 let db = { kids: [newKid("Copilul 1")], cur: 0, voice: true, lines: true, hold: 1, holdV: 2, opts: 3, len: 1 };
 try { const v = JSON.parse(localStorage.getItem("bobo-socoteli")); if (v && v.kids?.length) db = { ...db, ...v, kids: v.kids.map(k => ({ ...newKid(""), ...k })), hold: v.holdV === 2 ? v.hold : (v.hold || .5) * 2, holdV: 2 }; } catch {}
 db.cur = clamp(db.cur | 0, 0, db.kids.length - 1);
@@ -58,7 +58,7 @@ const boboSVG = () => `<ellipse cx="80" cy="150" rx="46" ry="7" fill="#1d2a44" o
   <path d="M24 92q-16-14-8-32M136 92q16-14 8-32" fill="none" stroke="#ff8a3d" stroke-width="12" stroke-linecap="round"/>`;
 const IMG = "../miscare/img/", SPR = {};
 const BAL = ["red", "blue", "green", "purple", "orange", "yellow"];
-[...BAL.map(b => "balloon_" + b), "apple", "drum"].forEach(n => { const im = new Image(); im.onload = () => { SPR[n] = im; }; im.src = IMG + n + ".png"; });
+[...BAL.map(b => "balloon_" + b), "apple", "drum", "soccer", "tennis", "basketball", "bell", "gem"].forEach(n => { const im = new Image(); im.onload = () => { SPR[n] = im; }; im.src = IMG + n + ".png"; });
 function spr(ctx, n, x, y, w, rot = 0, col = "#ff5b5b") {
   const im = SPR[n]; ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
   if (im) { const h = w * im.height / im.width; ctx.drawImage(im, -w / 2, -h / 2, w, h); }
@@ -216,6 +216,193 @@ function drawOpts(st, skin) {
 }
 const len = n => [Math.round(n * .6), n, Math.round(n * 1.5)][db.len];
 
+// Săritura: umerii și șoldurile urcă repede, împreună. Întoarce true o dată pentru fiecare săritură.
+function jumped(st, b) {
+  const hipOk = b.lh.v > VIS && b.rh.v > VIS, y1 = b.sh.y, y2 = hipOk ? b.hp.y : b.nose.y;
+  if (!st.base) st.base = [y1, y2];
+  const rise = Math.min(st.base[0] - y1, st.base[1] - y2) / b.T, need = .11;
+  if (!st.up) {
+    const k = Math.min(1, ctl.dt * (rise > .04 ? .8 : 4)); st.base[0] += (y1 - st.base[0]) * k; st.base[1] += (y2 - st.base[1]) * k;
+    if (rise > need) { st.up = ctl.now; return true; }
+  } else if (rise < need * .4) st.up = 0;
+  else if (ctl.now - st.up > 1200) { st.up = 0; st.base = [y1, y2]; }          // s-a mutat, nu a sărit
+  return false;
+}
+
+// ============ Cei mici (4–5 ani) ============
+// Bobo spune tot cu voce, greșeala doar scoate varianta și arată cum se numără.
+const SHAPES = { cerc: ["cercul", 0], patrat: ["pătratul", 0], triunghi: ["triunghiul", 0], stea: ["steaua", 1], inima: ["inima", 1] };
+const COLORS = { rosu: ["#e23b3b", "roșu", "roșie"], albastru: ["#2f7cf6", "albastru", "albastră"], verde: ["#1d9a5b", "verde", "verde"], galben: ["#ffc21f", "galben", "galbenă"] };
+const shapeName = o => `${SHAPES[o.s][0]} ${COLORS[o.c][1 + SHAPES[o.s][1]]}`;
+const SHAPE_D = {
+  cerc: "M0-44A44 44 0 1 1 0 44A44 44 0 1 1 0-44Z", patrat: "M-39-39H39V39H-39Z", triunghi: "M0-44L46 38H-46Z",
+  stea: "M" + Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? 21 : 49; return `${(Math.cos(a) * q).toFixed(1)} ${(Math.sin(a) * q).toFixed(1)}`; }).join("L") + "Z",
+  inima: "M0 42C-62 0-46-42-22-42C-8-42 0-30 0-22C0-30 8-42 22-42C46-42 62 0 0 42Z",
+};
+const shapeSVG = (o, size) => `<svg viewBox="-54 -54 108 108" width="${size}" height="${size}" style="vertical-align:middle"><path d="${SHAPE_D[o.s]}" fill="${COLORS[o.c][0]}" stroke="#1d2a44" stroke-width="5" stroke-linejoin="round"/></svg>`;
+function drawShape(o, x, y, r) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(r / 50, r / 50); const p = new Path2D(SHAPE_D[o.s]); ctx.lineJoin = "round";
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 16; ctx.stroke(p); ctx.fillStyle = COLORS[o.c][0]; ctx.fill(p); ctx.strokeStyle = "#1d2a44"; ctx.lineWidth = 5; ctx.stroke(p); ctx.restore();
+}
+const THINGS = ["apple", "soccer", "tennis", "basketball", "bell", "gem"];
+const things = (name, n, x, y, sz, lit = -1) => { const c = n > 6 ? 5 : n > 3 && sz > 60 ? Math.ceil(n / 2) : n; for (let i = 0; i < n; i++) { const row = Math.floor(i / c), inRow = Math.min(c, n - row * c), rows = Math.ceil(n / c), k = i === lit ? 1.35 : 1; spr(ctx, name, x + (i % c - (inRow - 1) / 2) * sz * 1.12, y + (row - (rows - 1) / 2) * sz * 1.1, sz * k, 0, "#ff8a3d"); } };
+const band = h => { const w = Math.min(W * .74, 860), y = H - 78 - h / 2; ctx.save(); ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.beginPath(); ctx.roundRect(W / 2 - w / 2, y - h / 2, w, h, 28); ctx.fill(); ctx.restore(); return { x: W / 2, y, w }; };
+const canHear = () => db.voice && !!roVoice;
+// Bobo repetă întrebarea dacă cel mic stă pe gânduri
+const tell = (st, t) => { st.told = t; st.toldAt = ctl.now; speak(t); };
+const nudge = (st, b) => { if (b.hands.some(h => h.y < b.sh.y + .7 * b.T)) st.toldAt = Math.max(st.toldAt, ctl.now - 6000); if (ctl.now - st.toldAt > 9000) { st.show?.(); tell(st, st.told); } };
+const later = (st, ms, fn) => setTimeout(() => { if (phase === "go" && ctl.st === st) fn(); }, ms);
+function micAnswer(ok, n) { round.n++; if (ok) round.ok++; if (n) { M.record(kid().mic, n, ok); save(); } }
+const setOpts = (st, list) => { const n = list.length; st.c = { tries: 0, opts: list, spots: M.shuffle(SPOTS[n]) }; if (n === 3 && Math.random() < .5) st.c.spots = st.c.spots.map(([x, y]) => [-x, y]); };
+// întoarce varianta aleasă; cea greșită dispare
+function choose(st, b, base = .42) {
+  const c = st.c; place(st, b, c.spots, base).forEach((p, i) => Object.assign(c.opts[i], p));
+  const hit = c.opts.find(o => !o.gone && touch(o, b)); if (!hit) return null;
+  hit.gone = ctl.now; c.tries++; c.opts.forEach(o => { o.armed = false; o.t = 0; });
+  if (hit.ok) { SFX.pop(); c.opts.forEach(o => { if (o !== hit) o.gone = o.gone || ctl.now - 1e4; }); } else SFX.bad();
+  return hit;
+}
+function drawChoice(st, draw) {
+  if (!st.c) return;
+  for (const o of st.c.opts) {
+    if (o.x == null) continue; const s = toScreen(o), r = o.r * scale, age = o.gone ? ctl.now - o.gone : 0; if (age > 400) continue;
+    const help = !o.gone && o.ok && st.c.tries ? 1 + .07 * Math.sin(ctl.now / 160) : 1;          // după o greșeală, răspunsul bun pulsează
+    ctx.save(); ctx.globalAlpha = 1 - age / 400; draw(o, s.x + (o.gone && !o.ok ? Math.sin(age / 30) * 12 : 0), s.y, r * help * (o.gone && o.ok ? 1 + age / 700 : 1)); ctx.restore();
+    if (!o.gone) ring(ctx, s.x, s.y, r * 1.12, (o.t || 0) / db.hold);
+  }
+}
+// Bobo numără obiectele unul câte unul; întoarce cât durează
+function countAloud(st, n, end) { for (let i = 0; i < n; i++) later(st, 500 + i * 850, () => { st.lit = i; speak(String(i + 1)); }); later(st, 600 + n * 850, () => { st.lit = -1; speak(end); }); return 2200 + n * 850; }
+const dots = (n, x, y, r, col) => { const c = n > 5 ? 5 : n; ctx.save(); ctx.fillStyle = col; ctx.strokeStyle = "#1d2a44"; ctx.lineWidth = 2; for (let i = 0; i < n; i++) { ctx.beginPath(); ctx.arc(x + (i % c - (Math.min(c, n - Math.floor(i / c) * c) - 1) / 2) * r * 2.5, y + Math.floor(i / c) * r * 2.5, r, 0, 7); ctx.fill(); ctx.stroke(); } ctx.restore(); };
+const micOpts = () => M.micMax(kid()) <= 3 ? 2 : 3;
+const ANS = n => n === 1 ? "E unul singur!" : `Sunt ${n}!`;
+
+const MICI = {
+  cate: {
+    name: "Câte sunt?", color: "#2f7cf6", bg: "#d5e8ff",
+    short: "Numără obiectele de jos și ține mâna pe numărul potrivit.",
+    icon: `${[0, 1, 2].map(i => `<image href="${IMG}apple.png" x="${28 + i * 46}" y="38" width="42" height="47"/>`).join("")}<circle cx="236" cy="60" r="38" fill="#2f7cf6"/><g class="n"><text x="236" y="76" font-size="46">3</text></g>`,
+    update(b, st) {
+      if (!st.c) {
+        const max = M.micMax(kid()); st.n = M.micPick(kid(), 1, max, st.n); st.max = max; st.thing = any(THINGS); st.lit = -1;
+        setOpts(st, M.near(st.n, Math.max(max, 4), micOpts()).map((v, i) => ({ v, ok: v === st.n, col: BAL[(i + ctl.count) % 5] }))); setQ("Câte sunt?"); tell(st, "Câte sunt?");
+      }
+      nudge(st, b); const h = choose(st, b); if (!h) return;
+      if (h.ok) { if (st.c.tries === 1) micAnswer(true, st.n); setQ(`<b class="ok">${st.n}</b>`); ctl.rep(h, `Bravo! ${ANS(st.n)}`); st.wait(2000, () => { st.c = null; }); }
+      else { if (st.c.tries === 1) micAnswer(false, st.n); st.wait(countAloud(st, st.n, ANS(st.n)), () => { st.toldAt = ctl.now; }); }
+    },
+    draw(b, st) {
+      if (!st.c) return; const h = Math.min(170, H * .24), a = band(h); things(st.thing, st.n, a.x, a.y, Math.min(st.n > 3 ? h * .4 : h * .66, a.w / 6), st.lit);
+      drawChoice(st, (o, x, y, r) => { spr(ctx, "balloon_" + o.col, x, y + r * .1, r * 1.9); num(ctx, o.v, x, y - r * (st.max <= 5 ? .2 : .05), r * .95); if (st.max <= 5) dots(o.v, x, y + r * .48, r * .1, "#fff"); });
+    },
+  },
+  multe: {
+    name: "Unde sunt mai multe?", color: "#8b5cf6", bg: "#e8dfff",
+    short: "Ține mâna pe grupul cu mai multe obiecte.",
+    icon: `<circle cx="84" cy="60" r="46" fill="#fff"/><circle cx="222" cy="60" r="46" fill="#fff"/><image href="${IMG}soccer.png" x="66" y="43" width="36" height="34"/>${[[196, 24], [230, 28], [186, 60], [222, 64]].map(([x, y]) => `<image href="${IMG}soccer.png" x="${x}" y="${y}" width="34" height="32"/>`).join("")}`,
+    update(b, st) {
+      if (!st.c) {
+        const p = M.micPair(M.micMax(kid())); st.few = M.micMax(kid()) > 3 && ctl.count > 1 && Math.random() < .4; const best = st.few ? Math.min(...p) : Math.max(...p); st.thing = any(THINGS);
+        setOpts(st, p.map(v => ({ v, ok: v === best }))); const t = st.few ? "Unde sunt mai puține?" : "Unde sunt mai multe?"; setQ(t); tell(st, t);
+      }
+      nudge(st, b); const h = choose(st, b, .5); if (!h) return; const o = st.c.opts.find(x => x !== h);
+      if (h.ok) { if (st.c.tries === 1) micAnswer(true); ctl.rep(h, `Bravo! ${h.v} ${h.v === 1 ? "e" : "sunt"} mai ${st.few ? "puține" : "multe"} decât ${o.v}`); st.wait(2600, () => { st.c = null; }); }
+      else { micAnswer(false); speak(`Aici ${h.v === 1 ? "e doar 1" : `sunt ${h.v}`}. Dincolo ${o.v === 1 ? "e doar 1" : `sunt ${o.v}`}. ${st.told}`); st.wait(3800, () => { st.toldAt = ctl.now; }); }
+    },
+    draw(b, st) { drawChoice(st, (o, x, y, r) => { pad(ctx, x, y, r, "rgba(255,255,255,.94)", "#6d3fe0"); groupIn(st.thing, o.v, x, y, r); if (st.c.tries) num(ctx, o.v, x, y + r * 1.02, r * .5); }); },
+  },
+  culege: {
+    name: "Dă-i lui Bobo mere", color: "#e0641a", bg: "#ffe3cf",
+    short: "Culege exact câte mere cere Bobo, apoi stai cu mâinile jos.",
+    icon: `<g transform="translate(20 4) scale(.7)">${boboSVG()}</g>${[0, 1].map(i => `<image href="${IMG}apple.png" x="${150 + i * 66}" y="26" width="58" height="64"/>`).join("")}`,
+    update(b, st) {
+      if (!st.n || st.next) {
+        st.n = M.micPick(kid(), 1, M.micMax(kid()), st.n); st.next = false; st.got = 0; st.bad = false; st.idle = 0; st.trees = SPOTS[4].map(() => ({}));
+        setQ(st.n === 1 ? "1 măr" : `${st.n} mere`); tell(st, st.n === 1 ? "Dă-mi un măr!" : `Dă-mi ${st.n} mere!`);
+      }
+      place(st, b, SPOTS[4], .36).forEach((p, i) => Object.assign(st.trees[i], p));
+      const h = st.trees.find(o => !(o.gone > ctl.now) && touch(o, b)), on = st.trees.some(o => o.t > 0);
+      if (h) {
+        st.fly = { x: h.x, y: h.y, t: ctl.now }; h.gone = ctl.now + 900; h.armed = false; h.t = 0; st.got++; st.idle = 0; st.toldAt = ctl.now; SFX.pop();
+        if (st.got > st.n) { if (!st.bad) micAnswer(false, st.n); st.bad = true; SFX.bad(); speak(`Acum sunt ${st.got}. Eu vreau ${st.n === 1 ? "doar 1" : st.n}. Pun unul la loc.`); st.wait(3400, () => { st.got = st.n; st.toldAt = ctl.now; }); }
+        else speak(String(st.got));
+        return;
+      }
+      if (st.got === st.n) { st.idle = on ? 0 : st.idle + ctl.dt; if (st.idle > 2.2) { if (!st.bad) micAnswer(true, st.n); ctl.rep(b.sh, st.n === 1 ? "Mulțumesc! Un măr!" : `Mulțumesc! ${st.n} mere!`); st.wait(2300, () => { st.next = true; }); } }
+      else if (ctl.now - st.toldAt > 9000) { st.toldAt = ctl.now; speak(st.got ? `Am ${st.got}. Vreau ${st.n}. Mai culege!` : st.told); }
+    },
+    draw(b, st) {
+      if (!st.n) return; const hh = Math.min(120, H * .18), a = band(hh), z = Math.min(hh * .62, a.w / 12), k = st.fly ? Math.min(1, (ctl.now - st.fly.t) / 450) : 1, slots = Math.max(st.n, st.got);
+      for (let i = 0; i < slots; i++) {                                  // locuri goale: atâtea câte mere vrea Bobo
+        const x = a.x + (i - (slots - 1) / 2) * z * 1.15;
+        if (i < st.n) { ctx.save(); ctx.strokeStyle = "#b9c6dc"; ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.beginPath(); ctx.arc(x, a.y, z * .52, 0, 7); ctx.stroke(); ctx.restore(); }
+        if (i < st.got) { if (i === st.got - 1 && k < 1) { const s = toScreen(st.fly); spr(ctx, "apple", s.x + (x - s.x) * k, s.y + (a.y - s.y) * k * k, z); } else { ctx.save(); if (i >= st.n) ctx.globalAlpha = .5; spr(ctx, "apple", x, a.y, z); ctx.restore(); } }
+      }
+      for (const o of st.trees || []) { if (o.x == null || o.gone > ctl.now) continue; const s = toScreen(o), r = o.r * scale; spr(ctx, "apple", s.x, s.y, r * 2); ring(ctx, s.x, s.y, r * 1.1, (o.t || 0) / db.hold); }
+      if (st.idle > .4 && !st.pause) ring(ctx, a.x + a.w / 2 - 30, a.y, 20, Math.min(1, st.idle / 2.2));
+    },
+  },
+  sari: {
+    name: "Sari și numără", color: "#20b26b", bg: "#d3f3e1",
+    short: "Sari pe loc și numără cu Bobo până se aprind toate stelele.",
+    icon: [0, 1, 2, 3].map(i => `<path transform="translate(${54 + i * 66} ${i % 2 ? 44 : 72}) scale(.6)" d="${SHAPE_D.stea}" fill="${i < 3 ? "#ffc21f" : "#fff"}" stroke="#1d2a44" stroke-width="5" stroke-linejoin="round"/>`).join(""),
+    update(b, st) {
+      if (!st.n) { const m = M.micMax(kid()); st.n = M.micPick(kid(), 2, m === 10 ? 7 : m, st.last); st.jumps = 0; setQ(`Sari de <b>${st.n}</b> ori!`); tell(st, `Sari de ${st.n} ori!`); }
+      if (jumped(st, b)) {
+        st.jumps++; st.jt = st.toldAt = ctl.now; SFX.jump();
+        if (st.jumps < st.n) speak(String(st.jumps)); else { micAnswer(true); ctl.rep(b.sh, `${st.n}! Bravo!`); st.wait(2400, () => { st.last = st.n; st.n = 0; }); }
+      } else if (ctl.now - st.toldAt > 9000) { st.toldAt = ctl.now; speak(st.jumps ? `Ai sărit de ${st.jumps} ${st.jumps === 1 ? "dată" : "ori"}. Mai sari!` : st.told); }
+    },
+    draw(b, st) {
+      if (!st.n) return; const a = band(Math.min(120, H * .18)), d = Math.min(96, a.w / (st.n + .4));
+      for (let i = 0; i < st.n; i++) { const lit = i < st.jumps, age = i === st.jumps - 1 ? ctl.now - st.jt : 1e9, x = a.x + (i - (st.n - 1) / 2) * d, r = d * .42 * (age < 300 ? 1 + Math.sin(age / 300 * Math.PI) * .4 : 1); ctx.save(); if (!lit) ctx.globalAlpha = .28; drawShape({ s: "stea", c: "galben" }, x, a.y, r); ctx.restore(); if (lit) num(ctx, i + 1, x, a.y, r * .8); }
+    },
+  },
+  forme: {
+    name: "Forme și culori", color: "#ff4fa3", bg: "#ffdcec",
+    short: "Bobo spune o formă și o culoare. Găsește-o și ține mâna pe ea.",
+    icon: [["cerc", "rosu"], ["stea", "galben"], ["patrat", "albastru"]].map(([a, c], i) => `<path transform="translate(${63 + i * 90} 60) scale(.72)" d="${SHAPE_D[a]}" fill="${COLORS[c][0]}" stroke="#1d2a44" stroke-width="5" stroke-linejoin="round"/>`).join(""),
+    update(b, st) {
+      if (!st.c) {
+        const S = M.shuffle(Object.keys(SHAPES)), C = M.shuffle(Object.keys(COLORS)); let t = { s: S[0], c: C[0] }; if (st.t && t.s === st.t.s) t = { s: S[1], c: C[0] }; st.t = t; const other = S.find(x => x !== t.s);
+        const list = [{ ...t, ok: true }, { s: other, c: C[1] }]; if (micOpts() === 3) list[1] = { s: other, c: t.c }, list.push({ s: t.s, c: C[1] });        // la 3 variante contează și forma, și culoarea
+        setOpts(st, list); st.show = () => setQ(shapeSVG(t, 64)); if (canHear()) setQ(shapeName(t)); else st.show(); tell(st, `Găsește ${shapeName(t)}!`);
+      }
+      nudge(st, b); const h = choose(st, b); if (!h) return;
+      if (h.ok) { if (st.c.tries === 1) micAnswer(true); ctl.rep(h, `Bravo! ${shapeName(st.t)}!`); st.wait(2000, () => { st.c = null; }); }
+      else { if (st.c.tries === 1) micAnswer(false); st.show(); speak(`Acesta e ${shapeName(h)}. Găsește ${shapeName(st.t)}!`); st.wait(3400, () => { st.toldAt = ctl.now; }); }
+    },
+    draw(b, st) { drawChoice(st, (o, x, y, r) => drawShape(o, x, y, r)); },
+  },
+  urmeaza: {
+    name: "Ce urmează?", color: "#0f9d8c", bg: "#cdf3ee",
+    short: "Privește șirul de jos și alege forma care urmează.",
+    icon: [["cerc", "rosu"], ["cerc", "albastru"], ["cerc", "rosu"]].map(([a, c], i) => `<path transform="translate(${44 + i * 70} 60) scale(.58)" d="${SHAPE_D[a]}" fill="${COLORS[c][0]}" stroke="#1d2a44" stroke-width="5"/>`).join("") + `<g class="n"><text x="258" y="77" font-size="50">?</text></g>`,
+    update(b, st) {
+      if (!st.c) {
+        const S = M.shuffle(Object.keys(SHAPES)), C = M.shuffle(Object.keys(COLORS)), hard = M.micMax(kid()) > 3; st.kinds = [0, 1, 2].map(i => ({ s: S[i], c: C[i] }));
+        st.seq = M.pattern(hard); st.lit = -1; const a = st.seq.at(-1), used = [...new Set(st.seq)], ids = micOpts() === 3 ? [0, 1, 2] : used.slice(0, 2);
+        setOpts(st, ids.map(i => ({ ...st.kinds[i], ok: i === a }))); setQ("Ce urmează?"); tell(st, "Ce urmează?");
+      }
+      nudge(st, b); const h = choose(st, b); if (!h) return;
+      if (h.ok) { if (st.c.tries === 1) micAnswer(true); st.solved = true; ctl.rep(h, `Bravo! Urmează ${shapeName(h)}!`); st.wait(2400, () => { st.c = null; st.solved = false; }); }
+      else { if (st.c.tries === 1) micAnswer(false); const n = st.seq.length - 1; for (let i = 0; i < n; i++) later(st, 300 + i * 800, () => { st.lit = i; speak(COLORS[st.kinds[st.seq[i]].c][1]); }); later(st, 400 + n * 800, () => { st.lit = -1; speak("Ce urmează?"); }); st.wait(1400 + n * 800, () => { st.toldAt = ctl.now; }); }
+    },
+    draw(b, st) {
+      if (!st.c) return; const a = band(Math.min(120, H * .18)), n = st.seq.length, d = Math.min(98, a.w / (n + .4));
+      st.seq.forEach((k, i) => { const x = a.x + (i - (n - 1) / 2) * d; if (i < n - 1 || st.solved) drawShape(st.kinds[k], x, a.y, d * (i === st.lit ? .5 : .37)); else num(ctx, "?", x, a.y, d * .8); });
+      drawChoice(st, (o, x, y, r) => drawShape(o, x, y, r));
+    },
+  },
+};
+// obiectele dintr-un cerc, pe un inel, ca să se vadă fiecare
+function groupIn(name, n, x, y, r) {
+  const z = r * (n < 4 ? .55 : n < 7 ? .46 : .36); if (n === 1) return spr(ctx, name, x, y, z * 1.2);
+  const mid = n > 5 ? 1 : 0, m = n - mid; if (mid) spr(ctx, name, x, y, z);
+  for (let i = 0; i < m; i++) { const a = -Math.PI / 2 + i * 6.283 / m; spr(ctx, name, x + Math.cos(a) * r * (n < 4 ? .42 : .6), y + Math.sin(a) * r * (n < 4 ? .42 : .6), z); }
+}
+for (const g of Object.values(MICI)) { g.mic = true; g.target = () => len(5); }
+
 // ============ Jocurile ============
 const GAMES = {
   baloane: {
@@ -273,16 +460,8 @@ const GAMES = {
         else { const f = nextFact("+", f => Math.min(f.a, f.b) >= 2 && Math.min(f.a, f.b) <= 5, false); st.f = { op: "+", a: Math.max(f.a, f.b), b: Math.min(f.a, f.b) }; st.step = 1; }
         st.jumps = 0; st.need = st.f.b / st.step; st.still = 0; st.tried = false; showQ(st.f); speak(`${st.f.a} plus ${st.f.b}. ${st.step === 10 ? "Fiecare săritură e zece. " : ""}Sari!`);
       }
-      // săritura: umerii și șoldurile urcă repede, împreună
-      const hipOk = b.lh.v > VIS && b.rh.v > VIS, y1 = b.sh.y, y2 = hipOk ? b.hp.y : b.nose.y;
-      if (!st.base) st.base = [y1, y2];
-      const rise = Math.min(st.base[0] - y1, st.base[1] - y2) / b.T, need = .11;
-      if (!st.up) {
-        const k = Math.min(1, ctl.dt * (rise > .04 ? .8 : 4)); st.base[0] += (y1 - st.base[0]) * k; st.base[1] += (y2 - st.base[1]) * k;
-        if (rise > need) { st.up = ctl.now; st.still = 0; st.jumps++; st.jt = ctl.now; SFX.jump(); speak(String(st.f.a + st.jumps * st.step)); }
-        else if (st.jumps && (st.jt || 0) < ctl.now - 350) st.still += ctl.dt;
-      } else if (rise < need * .4) st.up = 0;
-      else if (ctl.now - st.up > 1200) { st.up = 0; st.base = [y1, y2]; }          // s-a mutat, nu a sărit
+      if (jumped(st, b)) { st.still = 0; st.jumps++; st.jt = ctl.now; SFX.jump(); speak(String(st.f.a + st.jumps * st.step)); }
+      else if (!st.up && st.jumps && st.jt < ctl.now - 350) st.still += ctl.dt;
       ctl.hint(st.jumps ? "Sari mai departe sau stai nemișcat dacă ai ajuns." : st.step === 10 ? "Fiecare săritură înseamnă 10." : `Pornim de la ${st.f.a}. Sari și numără!`);
       if (st.jumps > st.need + 2) st.still = 99;
       if (st.still < 1.9) return;
@@ -412,9 +591,11 @@ const GAMES = {
     },
   },
 };
+Object.assign(GAMES, MICI);
 // Cronometrul apare abia când copilul știe destule înmulțiri
 const ninjaReady = () => M.pool("x", kid()).filter(f => M.known(kid().stats[M.keyOf("x", f.a, f.b)])).length >= 8;
 const SERIES = {
+  mici: { name: "Pentru cei mici (4–5 ani)", btn: "", desc: "Numărat, comparat, forme și culori. Bobo spune totul cu voce, nu trebuie să știe să citească.", ids: Object.keys(MICI) },
   plus: { name: "Adunări", btn: "blue", desc: "Sume mici, apoi tot mai mari. Calculele greșite revin mai des.", ids: ["baloane", "perechi", "broscuta"] },
   ori: { name: "Înmulțiri", btn: "coral", desc: "Întâi vezi ce înseamnă, apoi înveți tabla pe ritm, apoi răspunzi repede.", ids: ["cosuri", "toba", "ninja"] },
 };
@@ -432,7 +613,7 @@ function renderHome() {
   $("kids").innerHTML = db.kids.length > 1 ? db.kids.map((k, i) => `<button data-kid="${i}" aria-pressed="${i === db.cur}">${esc(k.name)}</button>`).join("") : "";
   const s = Object.values(kid().stats);
   $("stStars").textContent = kid().stars; $("stKnown").textContent = s.filter(M.known).length; $("stFast").textContent = s.filter(M.fast).length; $("stStreak").textContent = streak();
-  $("seriesList").innerHTML = Object.entries(SERIES).map(([sid, s]) => `<section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}</p></div><button class="big ${s.btn}" data-play="${s.ids}">Joacă toate 3</button></div>
+  $("seriesList").innerHTML = Object.entries(SERIES).map(([sid, s]) => `<section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}</p></div><button class="big ${s.btn}" data-play="${s.ids}">Joacă toate ${s.ids.length}</button></div>
     <div class="cards">${s.ids.map(id => `<div class="card">${icon(id)}<h3>${GAMES[id].name}</h3><p>${GAMES[id].short}</p><button data-play="${id}">Joacă</button></div>`).join("")}</div></section>`).join("");
 }
 $("home").addEventListener("click", e => {
@@ -465,6 +646,8 @@ function renderParents() {
   $("kidName").value = k.name; $("kidDel").hidden = db.kids.length < 2; $("who1").textContent = $("who2").textContent = k.name;
   seg($("segAdd"), [["auto", "Automat"], ["10", "Până la 10"], ["20", "Până la 20"], ["100", "Până la 100"]], v => v === k.addLevel, v => { k.addLevel = v; });
   seg($("segMul"), [[0, "Automat"], ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => [n, "Tabla lui " + n])], v => v ? k.tables.includes(v) : !k.tables.length, v => { k.tables = !v ? [] : k.tables.includes(v) ? k.tables.filter(x => x !== v) : [...k.tables, v].sort((a, b) => a - b); });
+  seg($("segMic"), [["auto", "Automat"], ["3", "1–3"], ["5", "1–5"], ["10", "1–10"]], v => v === k.micLevel, v => { k.micLevel = v; });
+  $("mapMic").innerHTML = `<table class="map"><tr>${Array.from({ length: 10 }, (_, i) => { const s = k.mic[i + 1], c = !s ? "" : M.known(s) ? "s2" : "s1"; return `<td class="${c}">${i + 1}${{ s1: "!", s2: "✓" }[c] || ""}</td>`; }).join("")}</tr></table>`;
   $("levelNow").textContent = `Acum: adunări până la ${M.addStage(k)} și tabla lui ${M.mulTables(k).now.join(", ")}. Pe Automat, nivelul crește când 80% din calcule sunt știute.`;
   seg($("segOpts"), [[2, "2"], [3, "3"], [4, "4"]], v => v === db.opts, v => { db.opts = v; });
   seg($("segHold"), [[.7, "Scurt"], [1, "Normal"], [1.8, "Lung"]], v => v === db.hold, v => { db.hold = v; });
@@ -540,7 +723,7 @@ function msg(html) { $("msgBody").innerHTML = html; $("msg").hidden = !html; }
 let sayT = 0;
 const newState = () => ({ wait(ms, fn) { this.pause = ctl.now + ms; this.after = fn; } });
 const ctl = {
-  dt: 0, get now() { return performance.now(); }, get count() { return count; },
+  dt: 0, get st() { return st; }, get now() { return performance.now(); }, get count() { return count; },
   hint(t) { if ($("hint").textContent !== t) $("hint").textContent = t; },
   say(t, ms = 1800) { const el = $("say"); el.textContent = t; el.classList.add("on"); clearTimeout(sayT); sayT = setTimeout(() => el.classList.remove("on"), ms); },
   rep(at, voice) {
