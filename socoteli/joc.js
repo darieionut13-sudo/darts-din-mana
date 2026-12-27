@@ -1,5 +1,6 @@
-import * as M from "./calcule.js?v=5";
-import * as G from "./magie.js?v=5";
+import * as M from "./calcule.js?v=6";
+import * as G from "./magie.js?v=6";
+import * as D from "./moda.js?v=6";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
@@ -13,7 +14,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v, b.v) });
 
 // ---------- Memorie locală ----------
-const newKid = name => ({ name, stats: {}, addLevel: "auto", tables: [], stars: 0, log: [], best: {}, mic: {}, micLevel: "auto", subLevel: "auto", group: "mici", magii: [] });
+const newKid = name => ({ name, stats: {}, addLevel: "auto", tables: [], stars: 0, log: [], best: {}, mic: {}, micLevel: "auto", subLevel: "auto", group: "mici", magii: [], look: { hair: "r1" }, skin: 1, album: [] });
 let db = { kids: [newKid("Copilul 1")], cur: 0, voice: true, lines: true, hold: 1, holdV: 2, opts: 3, len: 1 };
 try { const v = JSON.parse(localStorage.getItem("bobo-socoteli")); if (v && v.kids?.length) db = { ...db, ...v, kids: v.kids.map(k => ({ ...newKid(""), ...k })), hold: v.holdV === 2 ? v.hold : (v.hold || .5) * 2, holdV: 2 }; } catch {}
 db.cur = clamp(db.cur | 0, 0, db.kids.length - 1);
@@ -788,6 +789,169 @@ GAMES.magie = {
   },
 };
 const magic = () => !!GAMES[plan[0]]?.magic;
+
+// ============ Modă: personajul copiază mișcările copilului și poartă hainele ============
+// Pe imaginea din cameră nu se desenează haine: copilul se vede doar într-o oglindă mică.
+const mk = (w, h) => Object.assign(document.createElement("canvas"), { width: w, height: h });
+const fromScreen = p => ({ x: (W - p.x - ox) / scale, y: (p.y - oy) / scale });
+const baseJ = (k = 1) => { const T = Math.min((H - 185) / 4.35, W / 3.5) * k, feet = H - 82 - Math.max(0, (H - 185 - T * 4.35) / 2); return D.standing(W / 2, feet - 2.85 * T, T, performance.now() / 600); };
+// articulațiile personajului, din corpul văzut de cameră (oglindite)
+function dollJ(b, k = 1) {
+  const J = baseJ(k); if (!b || !smooth) return J;
+  const T = J.T, at = i => ({ x: smooth[i].x * VW, y: smooth[i].y * VH }), vis = i => (smooth[i].visibility ?? 1) > .4;
+  const hang = (from, a, c, max) => { let x = -(c.x - a.x) / b.T, y = (c.y - a.y) / b.T; const l = Math.hypot(x, y) || 1, f = Math.min(1, max / l); return { x: from.x + x * f * T, y: from.y + y * f * T }; };
+  // ca în oglindă: mâna stângă a copilului mișcă brațul din stânga ecranului
+  for (const [me, S0, E, WR, H0, K, A] of [["l", 11, 13, 15, 23, 25, 27], ["r", 12, 14, 16, 24, 26, 28]]) {
+    if (vis(E)) J[me + "e"] = hang(J[me + "s"], at(S0), at(E), .68); if (vis(WR) && vis(E)) J[me + "w"] = hang(J[me + "e"], at(E), at(WR), .66);
+    if (vis(K) && smooth[K].y < 1) { J[me + "k"] = hang(J[me + "h"], at(H0), at(K), .95); if (vis(A) && smooth[A].y < 1) J[me + "a"] = hang(J[me + "k"], at(K), at(A), .92); else J[me + "a"] = { x: J[me + "k"].x, y: J[me + "k"].y + .85 * T }; }
+  }
+  J.head = { x: J.head.x - clamp((b.nose.x - b.sh.x) / b.T, -.3, .3) * T, y: J.head.y };
+  const e1 = at(7), e2 = at(8); if (vis(7) && vis(8)) J.tilt = clamp(-Math.atan2(e1.y - e2.y, Math.abs(e1.x - e2.x) || 1), -.5, .5);
+  return J;
+}
+const palm = (e, w) => ({ x: w.x + (w.x - e.x) * .14, y: w.y + (w.y - e.y) * .14 });
+// cât de mult vine mâna spre ecran (estimat din adâncimea dată de model), în lungimi de trunchi
+const reach = (b, i) => { const s = smooth[i ? 12 : 11], w = smooth[i ? 16 : 15]; return ((s.z || 0) - (w.z || 0)) * VW / b.T; };
+function dressBody(b, st) {
+  const J = st.J = dollJ(b), hands = [[J.le, J.lw, "lw"], [J.re, J.rw, "rw"]].map(([e, w, k], i) => ({ ...palm(e, w), v: b[k].v, z: reach(b, i) }));
+  st.push = hands.map((h, i) => { const o = st.zs?.[i] ?? h.z; return h.z - o > .5; });              // împins repede spre ecran
+  st.zs = hands.map((h, i) => { const o = st.zs?.[i] ?? h.z; return o + (h.z - o) * Math.min(1, ctl.dt * 2.5); });
+  return st.fb = { T: J.T, hands };
+}
+const RACK = [[-1.08, -.9], [1.08, -.9], [-1.38, -.17], [1.38, -.17], [-1.3, .58], [1.3, .58]];
+const rackAt = J => { const x = (J.ls.x + J.rs.x) / 2, y = (J.ls.y + J.rs.y) / 2; return RACK.map(([a, b]) => ({ x: x + a * J.T, y: y + b * J.T, r: J.T * .34 })); };
+function drawRack(st) {
+  for (const o of st.rack || []) {
+    const on = o.t > 0, r = o.r * (on ? 1.12 : 1) * pop((ctl.now - o.born) / 350); if (r <= 0) continue;
+    if (o.id) { pad(ctx, o.x, o.y, r, o.gone ? "#d5dae6" : kid2(st)[D.ITEMS[o.id].cat] === o.id ? "#fff1b8" : "#ffffff", kid2(st)[D.ITEMS[o.id].cat] === o.id ? "#ffb400" : "#e2589a"); ctx.save(); if (o.gone) ctx.globalAlpha = .3; const z = r * 1.42; ctx.drawImage(D.icon(o.id, mk), o.x - z / 2, o.y - z / 2, z, z); ctx.restore(); }
+    else {
+      pad(ctx, o.x, o.y, r, o.act === "next" ? "#1d8a55" : "#7445e6"); ctx.save(); ctx.translate(o.x, o.y); ctx.strokeStyle = "#fff"; ctx.lineWidth = r * .17; ctx.lineCap = ctx.lineJoin = "round"; ctx.beginPath();
+      if (o.act === "next") { ctx.moveTo(-r * .42, 0); ctx.lineTo(r * .42, 0); ctx.moveTo(r * .1, -r * .34); ctx.lineTo(r * .44, 0); ctx.lineTo(r * .1, r * .34); } else { ctx.arc(0, 0, r * .4, -.6, 4.4); ctx.moveTo(r * .06, -r * .62); ctx.lineTo(-r * .14, -r * .38); ctx.lineTo(r * .14, -r * .2); }
+      ctx.stroke(); ctx.restore(); num(ctx, o.act === "next" ? "Mai departe" : "Altele", clamp(o.x, 40, W - 62), o.y + r + 15, 19);
+    }
+    ring(ctx, o.x, o.y, r + 7, (o.t || 0) / db.hold);
+  }
+}
+const kid2 = st => st.look || kid().look;
+const drawMe = st => D.drawDoll(ctx, st.J || dollJ(body), kid2(st), { skin: D.SKINS[kid().skin], blink: ctl.now % 3400 < 130 });
+const drawPalms = st => { for (const h of st.fb?.hands || []) if (h.v > .35) { const r = st.fb.T * (.11 + clamp(h.z, 0, 1.2) * .06); ctx.save(); ctx.globalAlpha = .9; ctx.strokeStyle = "#1d2a44"; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(h.x, h.y, r + 4, 0, 7); ctx.stroke(); ctx.strokeStyle = "#ffc93c"; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); } };
+const hang2 = (J, items) => rackAt(J).map((p, i) => items[i] && { ...p, ...items[i], born: ctl.now + i * 60, t: 0 }).filter(Boolean);
+const snapJ = J => { const c = { x: (J.ls.x + J.rs.x) / 2, y: (J.ls.y + J.rs.y) / 2 }, o = { tilt: +(J.tilt || 0).toFixed(2) }; for (const k in J) if (J[k]?.x != null) o[k] = [+((J[k].x - c.x) / J.T).toFixed(2), +((J[k].y - c.y) / J.T).toFixed(2)]; return o; };
+const liveJ = (o, x, y, T) => { const J = { T, tilt: o.tilt }; for (const k in o) if (k !== "tilt") J[k] = { x: x + o[k][0] * T, y: y + o[k][1] * T }; return J; };
+const shutter = st => { st.flash = ctl.now; tone([1900, 900], .05, "square", .7, .15); };
+const drawFlash = st => { const a = 1 - (ctl.now - (st.flash || -1e4)) / 450; if (a > 0) { ctx.save(); ctx.globalAlpha = a; ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, W, H); ctx.restore(); } };
+// poza: numără 3, 2, 1, apoi păstrează hainele și poziția personajului, nu imaginea din cameră
+function photo(st, keep, then) {
+  if (!st.shot) { st.shot = ctl.now + 4200; st.rack = []; setQ("Fă o poză ca la modă!"); ctl.hint("Alege o poziție și ține-o."); speak("Gata! Fă o poziție ca la modă. Trei, doi, unu!"); }
+  if (ctl.now < st.shot) return;
+  st.shot = 0; shutter(st); if (keep) { kid().album = [{ look: { ...kid2(st) }, skin: kid().skin, j: snapJ(st.J) }, ...kid().album].slice(0, 12); save(); } then();
+}
+const drawCount = st => { if (st.shot) { const n = Math.ceil((st.shot - ctl.now) / 1000); if (n >= 1 && n <= 3) num(ctx, n, W / 2, H * .3, Math.min(W, H) * .26, "#ffc93c"); } };
+const WOW = ["Super stil!", "Foarte cool!", "Ce frumos!", "Wow!"];
+const ORDER = ["hair", "dress", "top", "bottom", "shoes", "hat", "glasses", "bag"];
+const chest = st => fromScreen({ x: (st.J.ls.x + st.J.rs.x) / 2, y: st.J.ls.y });
+// fundalurile
+function room(kind) {
+  const f = H - 82 - (H > W ? H * .09 : 34), box = (c, x, y, w, h) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  if (kind === "podium") {
+    box("#241a4d", 0, 0, W, H); for (const [x, c] of [[.12, "#ff8cc3"], [.5, "#ffe99a"], [.88, "#8fd0ff"]]) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, c); g.addColorStop(1, "rgba(255,255,255,0)"); ctx.save(); ctx.globalAlpha = .38; ctx.fillStyle = g; const d = Math.sin(performance.now() / 1100 + x * 9) * W * .08; ctx.beginPath(); ctx.moveTo(W * x - 14, 0); ctx.lineTo(W * x + 14, 0); ctx.lineTo(W / 2 + d + W * .2, H); ctx.lineTo(W / 2 + d - W * .2, H); ctx.fill(); ctx.restore(); }
+    ctx.fillStyle = "#efe6ff"; ctx.beginPath(); ctx.moveTo(W * .4, H * .5); ctx.lineTo(W * .6, H * .5); ctx.lineTo(W * .82, H); ctx.lineTo(W * .18, H); ctx.fill(); for (let i = 0; i < 7; i++) { const t = (i / 7) ** 1.4, y = H * (.52 + t * .46); for (const d of [-1, 1]) { ctx.fillStyle = (i + Math.floor(performance.now() / 300)) % 2 ? "#ffc93c" : "#ff8cc3"; ctx.beginPath(); ctx.arc(W / 2 + d * W * (.1 + t * .21), y, 4 + t * 7, 0, 7); ctx.fill(); } }
+    return;
+  }
+  const O = { ploaie: ["#8fa6c4", "#6d9a6a"], iarna: ["#bcdcf5", "#ffffff"], plaja: ["#7fd4ff", "#f7dda0"], petrecere: ["#6a45c9", "#3f2a86"], sport: ["#a9e4ff", "#5cbf6b"], strada: ["#c9dcf2", "#8a93a8"] }[kind];
+  if (!O) {
+    box("#ffd9e7", 0, 0, W, f); for (let x = 0; x < W; x += 72) box("#ffcfe0", x, 0, 36, f); box("#c98f60", 0, f, W, H - f); box("#fff", 0, f - 12, W, 12);
+    if (W > 760) for (const d of [0, 1]) { const w = Math.min(W * .17, 230), x = d ? W - w - 18 : 18, y = H * .16; box("#8a5636", x, y, w, f - y); box("#5b3622", x + 12, y + 12, w - 24, f - y - 24); box("#d9b48a", x + 12, y + 40, w - 24, 6); for (let i = 0; i < 5; i++) { ctx.fillStyle = COLS[(i + d * 2) % 6]; ctx.beginPath(); ctx.roundRect(x + 20 + i * (w - 40) / 5, y + 46, (w - 40) / 5 - 5, (f - y) * (.42 + (i % 3) * .06), 7); ctx.fill(); } }
+    ctx.fillStyle = "#ffc93c"; ctx.beginPath(); ctx.ellipse(W / 2, f - H * .36, Math.min(W * .3, H * .32), H * .41, 0, 0, 7); ctx.fill(); ctx.fillStyle = "#eaf6ff"; ctx.beginPath(); ctx.ellipse(W / 2, f - H * .36, Math.min(W * .3, H * .32) - 12, H * .41 - 12, 0, 0, 7); ctx.fill(); box("#c98f60", 0, f, W, H - f); return;
+  }
+  box(O[0], 0, 0, W, H); box(O[1], 0, f - H * .1, W, H); const n = performance.now();
+  if (kind === "plaja") { box("#3aa7e0", 0, f - H * .24, W, H * .14); ctx.fillStyle = "#ffd23c"; ctx.beginPath(); ctx.arc(W * .13, H * .2, 46, 0, 7); ctx.fill(); }
+  if (kind === "strada") for (let i = 0; i < 9; i++) { const h = H * (.3 + (i * 37 % 30) / 100), x = i * W / 9; box(["#7f8fb3", "#95a4c6", "#6f7fa5"][i % 3], x, f - H * .1 - h, W / 9 + 1, h); for (let y = 14; y < h - 20; y += 34) for (let k = 0; k < 3; k++) box((i + k + y) % 5 ? "#ffe9a8" : "#5a688c", x + W / 9 * (.16 + k * .27), f - H * .1 - h + y, W / 9 * .14, 16); }
+  if (kind === "sport") { ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 6; ctx.beginPath(); ctx.ellipse(W / 2, f + 10, W * .34, H * .08, 0, 0, 7); ctx.stroke(); }
+  if (kind === "petrecere") for (let i = 0; i < 13; i++) { ctx.fillStyle = COLS[i % 6]; const x = i * W / 12, y = H * .02 + Math.sin(i / 12 * Math.PI * 3) ** 2 * 30; ctx.beginPath(); ctx.moveTo(x - 24, y); ctx.lineTo(x + 24, y); ctx.lineTo(x, y + 44); ctx.fill(); }
+  if (kind === "ploaie") { ctx.strokeStyle = "rgba(235,245,255,.75)"; ctx.lineWidth = 3; for (let i = 0; i < 80; i++) { const x = (i * 137.5) % W, y = (i * 91 + n * .75) % (H + 40) - 20; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 20); ctx.stroke(); } }
+  if (kind === "iarna") { ctx.fillStyle = "#fff"; for (let i = 0; i < 80; i++) { ctx.beginPath(); ctx.arc((i * 137.5 + Math.sin(n / 900 + i) * 20 + W) % W, (i * 91 + n * .07) % (H + 20) - 10, 3 + i % 4, 0, 7); ctx.fill(); } }
+}
+// oglinda mică, cu imaginea din cameră
+function mirror() {
+  const w = Math.min(W * .24, 210), h = w * VH / VW, x = W - w - 14, y = H - h - 14; ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, 16); ctx.save(); ctx.clip(); ctx.fillStyle = "#1d2a44"; ctx.fillRect(x, y, w, h);
+  if (!DEMO && video.readyState >= 2) { ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, w, h); } ctx.restore(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 5; ctx.stroke(); ctx.restore();
+}
+const cover = (bg, dolls) => { const c = mk(612, 240), x = c.getContext("2d"); x.fillStyle = bg; x.fillRect(0, 0, 612, 240); for (const [px, look, skin, up] of dolls) { const J = D.standing(px, 84, 46); if (up) { J.le = { x: px - 40, y: 66 }; J.lw = { x: px - 54, y: 42 }; } D.drawDoll(x, J, look, { skin: D.SKINS[skin] }); } return `<image href="${c.toDataURL()}" width="306" height="120"/>`; };
+const MODA = {
+  garderoba: {
+    name: "Garderoba", style: true, color: "#e2589a", bg: "#ffd9e7", target: () => ORDER.length + 1, short: "Alege haine din dulap: ține mâna pe ele sau împinge palma spre ecran. La final faci o poză.",
+    get icon() { return this._i ||= cover("#ffd9e7", [[110, { hair: "r2", dress: "d1", shoes: "s4", hat: "h4" }, 0], [306, { hair: "r1", top: "t2", bottom: "b1", shoes: "s1", glasses: "g1", bag: "p1" }, 2, 1], [502, { hair: "r4", top: "t3", bottom: "b2", shoes: "s2", bag: "p2" }, 3]]); },
+    bg2: () => "dulap",
+    update(b, st) {
+      const fb = dressBody(b, st); if (st.shot || st.at >= ORDER.length) return photo(st, true, () => { ctl.rep(chest(st), "Ce poză frumoasă!"); st.wait(2600, () => {}); });
+      const show = say => { const c = D.CATS.find(x => x.id === ORDER[st.at]), l = D.byCat(c.id).slice(st.page * 4, st.page * 4 + 4); setQ(c.ask); ctl.hint(c.id === "dress" ? "Vrei pantaloni sau fustă? Alege „Mai departe”." : c.id === "top" || c.id === "bottom" ? "Tricoul merge cu pantaloni sau cu fustă." : ""); if (say) speak(c.ask); st.rack = hang2(st.J, [...l.map(id => ({ id })), { act: "more" }, { act: "next" }]); };
+      if (st.at == null) { st.at = st.page = 0; show(true); }
+      const J = rackAt(st.J); st.rack.forEach((o, i) => Object.assign(o, J[i]));
+      for (const o of st.rack) {
+        const pushed = o.armed && o.id && fb.hands.some((h, i) => st.push[i] && h.v > .35 && dist(h, o) < o.r * 1.1), ok = touch(o, fb) || pushed; if (!ok) continue;
+        o.t = 0; o.armed = false;
+        if (o.id) { const c = D.ITEMS[o.id].cat; kid().look = D.wear(kid().look, o.id); save(); const on = kid().look[c] === o.id; SFX.pop(); if (on) { speak(`${D.ITEMS[o.id].name}! ${any(WOW)}`); ctl.say(any(WOW)); for (let i = 0; i < 40; i++) sprinkle(W / 2, st.J.ls.y + st.J.T * .6, 420); } else speak("L-am pus înapoi în dulap."); }
+        else if (o.act === "more") { st.page = 1 - st.page; SFX.tick(); show(); }
+        else { const skip = ORDER[st.at] === "dress" && kid().look.dress; st.at += skip ? 3 : 1; count += skip ? 3 : 1; $("cnt").textContent = count; $("counter").style.setProperty("--p", count / target); st.page = 0; SFX.good(); if (st.at < ORDER.length) show(true); }
+        break;
+      }
+    },
+    draw(b, st) { drawMe(st); drawRack(st); drawPalms(st); drawCount(st); drawFlash(st); },
+  },
+  stilist: {
+    name: "Stilistul", style: true, color: "#f08a24", bg: "#bcdcf5", target: () => [3, 4, 6][db.len], short: "Plouă, ninge sau mergi la petrecere? Găsește cele 3 lucruri potrivite.",
+    get icon() { return this._i ||= cover("#bcdcf5", [[110, { hair: "r3", top: "t6", bottom: "b1", shoes: "s2", hat: "h7", bag: "p5" }, 1, 1], [306, { hair: "r1", top: "t7", bottom: "b8", shoes: "s6", hat: "h2" }, 3], [502, { hair: "r2", top: "t1", bottom: "b4", shoes: "s3", hat: "h3", glasses: "g1" }, 2]]); },
+    bg2: st => st.tag || "strada",
+    update(b, st) {
+      const fb = dressBody(b, st);
+      if (st.found === 3) return photo(st, false, () => { round.n++; if (!st.miss) round.ok++; ctl.rep(chest(st), `${any(WOW)} Acum ești gata!`); st.wait(2400, () => { st.rq = null; }); });
+      if (!st.rq) { st.bag2 = st.bag2?.length ? st.bag2 : M.shuffle(D.REQUESTS); st.rq = st.bag2.pop(); st.tag = st.rq.tag; st.look = { hair: kid().look.hair }; st.found = st.miss = 0; const o = D.options(st.rq.tag); st.good = o.good; st.rack = hang2(st.J, o.all.map(id => ({ id }))); setQ(st.rq.title); speak(st.rq.say); }
+      ctl.hint(`Găsește 3 lucruri potrivite: ${st.found} din 3`);
+      const J = rackAt(st.J); st.rack.forEach((o, i) => Object.assign(o, J[i]));
+      for (const o of st.rack) {
+        if (o.gone || !touch(o, fb)) continue; const it = D.ITEMS[o.id]; o.gone = true; o.t = 0;
+        if (st.good.includes(o.id)) { st.look = D.wear(st.look, o.id); st.found++; SFX.good(); speak(`${it.name}! Da!`); for (let i = 0; i < 40; i++) sprinkle(o.x, o.y, 420); }
+        else { st.miss++; SFX.bad(); speak(`${it.name}? Nu se potrivește ${st.rq.no}. Mai caută!`); ctl.say("Mai caută!"); }
+        break;
+      }
+    },
+    draw(b, st) { drawMe(st); drawRack(st); drawPalms(st); drawCount(st); drawFlash(st); },
+  },
+  podium: {
+    name: "Podiumul", style: true, color: "#7445e6", bg: "#241a4d", target: () => [6, 8, 12][db.len], short: "Prezintă hainele tale: vino spre ecran, mergi înapoi și fă pozele arătate.",
+    get icon() { return this._i ||= cover("#4b3a96", [[110, { hair: "r7", dress: "d4", shoes: "s4", glasses: "g4" }, 0], [306, { hair: "r5", top: "t4", bottom: "b7", shoes: "s5", glasses: "g6", bag: "p8" }, 1, 1], [502, { hair: "r6", dress: "d3", shoes: "s8", hat: "h5" }, 3]]); },
+    bg2: () => "podium",
+    poses: [
+      { id: "near", say: "Vino spre mine!", ok: (b, k) => k > 1.2 }, { id: "far", say: "Mergi înapoi!", ok: (b, k) => k < .98 },
+      { id: "up", say: "Mâinile sus!", arms: [[-.6, -.45, -.62, -1.05], [.6, -.45, .62, -1.05]], ok: b => b.hands.every(h => h.v > .35 && h.y < b.nose.y) },
+      { id: "wide", say: "Brațele întinse, ca un avion!", arms: [[-.85, .02, -1.35, 0], [.85, .02, 1.35, 0]], ok: b => b.hands.every(h => h.v > .35 && Math.abs(h.x - b.sh.x) > .95 * b.T && Math.abs(h.y - b.sh.y) < .45 * b.T) },
+      { id: "hips", say: "Mâinile în șold!", arms: [[-.85, .5, -.4, .9], [.85, .5, .4, .9]], ok: b => [[b.lw, b.lh, 13], [b.rw, b.rh, 14]].every(([w, h, e]) => dist(w, h) < .42 * b.T && Math.abs(smooth[e].x * VW - b.sh.x) > .5 * b.T) },
+      { id: "one", say: "Salută publicul cu o mână sus!", arms: [[-.62, .5, -.7, 1], [.6, -.45, .72, -1.05]], ok: b => b.hands.filter(h => h.v > .35 && h.y < b.nose.y).length === 1 },
+    ],
+    update(b, st) {
+      if (!st.ref) st.ref = b.T; st.k = b.T / st.ref; st.J = dollJ(b, .82 * clamp(st.k, .8, 1.25));
+      if (!st.look) st.look = Object.keys(kid().look).length > 2 ? { ...kid().look } : { hair: kid().look.hair, top: "t3", bottom: "b1", shoes: "s1", glasses: "g1" };
+      if (!st.p) { const L = this.poses, rest = L.slice(2).filter(p => p.id !== st.last); st.p = st.near ? L[1] : count % 3 === 0 ? L[0] : any(rest); st.last = st.p.id; st.near = st.p.id === "near"; st.t = st.hold = 0; setQ(st.p.say); speak(st.p.say); }
+      st.t += ctl.dt; if (st.t < 1) return; const ok = st.p.ok(b, st.k); st.hold = ok ? st.hold + ctl.dt : Math.max(0, st.hold - ctl.dt); const help = st.t > 22;
+      ctl.hint(st.t > 10 && st.p.id === "near" ? "Încă un pas spre ecran!" : st.t > 10 && st.p.id === "far" ? "Încă un pas înapoi!" : "");
+      if (st.hold < .7 && !help) return;
+      round.n++; if (!help) round.ok++; shutter(st); ctl.rep(chest(st), help ? "Mergem mai departe!" : any(WOW)); st.wait(1700, () => { st.p = null; });
+    },
+    draw(b, st) {
+      drawMe(st);
+      if (st.p && !st.pause) {      // poza de copiat
+        const s = W > 760 ? 190 : 116, x = W > 760 ? 34 : 10, y = W > 760 ? H * .28 : $("q").getBoundingClientRect().bottom + 8; ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.beginPath(); ctx.roundRect(x, y, s, s * 1.15, 22); ctx.fill(); ctx.strokeStyle = "#ffc93c"; ctx.lineWidth = 6; ctx.stroke();
+        const mini = (cx, cy, T, a) => { const J = D.standing(cx, cy, T); if (a) [["l", a[0]], ["r", a[1]]].forEach(([k, v]) => { J[k + "e"] = { x: cx + v[0] * T, y: cy + v[1] * T }; J[k + "w"] = { x: cx + v[2] * T, y: cy + v[3] * T }; }); D.drawDoll(ctx, J, st.look, { skin: D.SKINS[kid().skin] }); };
+        if (st.p.arms) mini(x + s / 2, y + s * .36, s * .245, st.p.arms); else { const n = st.p.id === "near"; mini(x + s * .2, y + s * .5, s * (n ? .11 : .2)); mini(x + s * .77, y + s * .5, s * (n ? .2 : .11)); ctx.save(); ctx.translate(x + s * .49, y + s * .13); ctx.strokeStyle = "#7445e6"; ctx.lineWidth = s * .05; ctx.lineCap = ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(-s * .16, 0); ctx.lineTo(s * .16, 0); ctx.moveTo(s * .07, -s * .07); ctx.lineTo(s * .16, 0); ctx.lineTo(s * .07, s * .07); ctx.stroke(); ctx.restore(); }
+        ring(ctx, W / 2, st.J.ls.y - st.J.T * .6, st.J.T * .75, st.hold / .7);
+      }
+      drawFlash(st);
+    },
+  },
+};
+Object.assign(GAMES, MODA);
+const stylish = () => !!GAMES[plan[0]]?.style;
 // Cronometrul apare abia când copilul știe destule înmulțiri
 const ninjaReady = () => M.pool("x", kid()).filter(f => M.known(kid().stats[M.keyOf("x", f.a, f.b)])).length >= 8;
 const GROUPS = {
@@ -798,6 +962,7 @@ const GROUPS = {
     { name: "Înmulțiri", btn: "coral", desc: "Întâi vezi ce înseamnă, apoi înveți tabla pe ritm, apoi răspunzi repede.", ids: ["cosuri", "toba", "ninja"] },
   ] },
   magie: { tab: "Magie", age: "toate vârstele", series: [] },
+  moda: { tab: "Modă", age: "toate vârstele", series: [{ name: "Atelierul de modă", desc: "Personajul îți copiază mișcările și poartă hainele alese de tine.", btn: "coral", ids: Object.keys(MODA) }] },
 };
 const icon = id => `<svg viewBox="0 0 306 120" style="background:${GAMES[id].bg}" aria-hidden="true"><style>.n text{fill:#fff;stroke:#1d2a44;stroke-width:6;paint-order:stroke;font-family:"Baloo 2",sans-serif;font-weight:800;text-anchor:middle}</style>${GAMES[id].icon}</svg>`;
 
@@ -819,10 +984,18 @@ function renderHome() {
     <div class="cards">${s.ids.map(id => `<div class="card">${icon(id)}<h3>${GAMES[id].name}</h3><p>${GAMES[id].short}</p><button data-play="${id}">Joacă</button></div>`).join("")}</div></section>`).join("");
   if (G2 === GROUPS.magie) $("seriesList").innerHTML = `<section class="series"><div class="magic">${icon("magie")}<div><h2>${GAMES.magie.name}</h2><p>Bobo îți dă un indiciu, tu faci semnul din degete, iar magia se întâmplă: ceva apare, dispare, își schimbă culoarea sau se transformă. Sunt 10 magii.</p><button class="big grape" data-play="magie">Începe magiile</button></div></div>
     <h2 style="margin-top:22px">Cartea ta de magii: ${kid().magii.length} din ${G.SPELLS.length}</h2><div class="book">${G.SPELLS.map(p => kid().magii.includes(p.id) ? `<div class="spell got">${G.signSVG(p.sign).replace("<svg ", `<svg aria-hidden="true" `)}<b>${p.name}</b></div>` : `<div class="spell"><i>?</i><b>${p.name}</b></div>`).join("")}</div></section>`;
+  if (G2 === GROUPS.moda) {
+    const al = kid().album;
+    $("seriesList").insertAdjacentHTML("beforeend", `<section class="series"><h2>Personajul tău</h2><div class="skins">${D.SKINS.map((c, i) => `<button data-skin="${i}" aria-pressed="${i === kid().skin}" aria-label="Culoarea pielii ${i + 1}" style="background:${c}"></button>`).join("")}</div>
+      <h2 style="margin-top:22px">Albumul de modă</h2>${al.length ? "" : `<p class="sub">Aici apar pozele făcute la finalul Garderobei.</p>`}<div class="book album"></div></section>`);
+    const box = $("seriesList").querySelector(".album");
+    al.forEach((a, i) => { const c = mk(300, 400), x = c.getContext("2d"); x.fillStyle = ["#ffd9e7", "#d6efff", "#fff0c2", "#e2d8ff"][i % 4]; x.fillRect(0, 0, 300, 400); D.drawDoll(x, liveJ(a.j, 150, 135, 80), a.look, { skin: D.SKINS[a.skin] }); c.setAttribute("role", "img"); c.setAttribute("aria-label", "Ținută: " + Object.values(a.look).map(id => D.ITEMS[id]?.name).join(", ")); box.append(c); });
+  }
 }
 $("home").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.kid) { db.cur = +b.dataset.kid; save(); renderHome(); }
+  if (b.dataset.skin) { kid().skin = +b.dataset.skin; save(); renderHome(); }
   if (b.dataset.group) { kid().group = b.dataset.group; save(); renderHome(); $("tabs").querySelector("[aria-pressed=true]").focus(); }
   if (b.dataset.play) start(b.dataset.play.split(","), b);
 });
@@ -929,7 +1102,7 @@ let magicHands = [];
 let body = null, smooth = null, prevHands = null, lastPose = 0, okSince = 0, seenAt = 0;
 async function start(ids, btn) {
   if (!(await startCamera(btn, !!GAMES[ids[0]].magic))) return;
-  plan = ids; idx = 0; body = smooth = prevHands = null; magicHands = []; bits = []; dust = []; $("q").classList.toggle("text", !!GAMES[ids[0]].magic);
+  plan = ids; idx = 0; body = smooth = prevHands = null; magicHands = []; bits = []; dust = []; $("q").classList.toggle("text", !!(GAMES[ids[0]].magic || GAMES[ids[0]].style));
   session = { stars: 0, asked: 0, retry: [], recent: [], learned: new Set(), ms: [] };
   show("stage"); $("coachSvg").innerHTML = boboSVG(); hud(false); setPhase("check");
 }
@@ -976,7 +1149,7 @@ function finish() {
   if (phase === "go") logRound();
   phase = "idle"; beat.stop(); hud(false); kid().stars += session.stars; save(); $("dots").innerHTML = "";
   const avg = session.ms.length ? session.ms.reduce((a, b) => a + b, 0) / session.ms.length : 0, L = [...session.learned].map(nice), hard = session.retry.map(r => `${r.f.a} ${symbol(r.f)} ${r.f.b}`);
-  msg(`<h2>${session.stars ? magic() ? "Ești un magician adevărat!" : "Ai fost grozav!" : "Gata pentru acum!"}</h2><div class="bigstars">${session.stars} ★</div>
+  msg(`<h2>${session.stars ? magic() ? "Ești un magician adevărat!" : stylish() ? "Ce stil grozav!" : "Ai fost grozav!" : "Gata pentru acum!"}</h2><div class="bigstars">${session.stars} ★</div>
     ${avg ? `<div class="pill">Timp mediu pe răspuns: ${sec(avg)}</div>` : ""}${L.length ? `<div class="pill gold">Acum știi și: ${L.slice(0, 6).join(", ")}</div>` : ""}${hard.length ? `<div class="pill">Mai exersăm: ${hard.slice(0, 4).join(", ")}</div>` : ""}
     <p style="margin-top:16px"><button class="big" id="again">Încă o dată</button> <button id="homeBtn">Acasă</button></p>`);
   $("again").onclick = e => start(plan, e.currentTarget); $("homeBtn").onclick = goHome;
@@ -1001,7 +1174,7 @@ function handlePose(lm, now) {
   ctl.dt = clamp((now - (lastPose || now)) / 1000, 0, .2); lastPose = now;
   if (!lm) { if (now - seenAt > 500) { smooth = body = prevHands = null; if (phase === "go" && !(st.pause > now)) ctl.hint("Nu te văd. Vino în fața camerei!"); } return; }
   seenAt = now;
-  if (!smooth) smooth = lm.map(p => ({ ...p })); else lm.forEach((p, i) => { const s = smooth[i]; s.x += (p.x - s.x) * .6; s.y += (p.y - s.y) * .6; s.visibility = p.visibility ?? 1; });
+  if (!smooth) smooth = lm.map(p => ({ ...p })); else lm.forEach((p, i) => { const s = smooth[i]; s.x += (p.x - s.x) * .6; s.y += (p.y - s.y) * .6; s.z = (s.z || 0) + ((p.z || 0) - (s.z || 0)) * .6; s.visibility = p.visibility ?? 1; });
   body = makeBody(smooth); body.prev = prevHands; prevHands = body.hands;
   if (phase === "check") {
     const vis = i => (smooth[i].visibility ?? 1) > VIS && smooth[i].y < 1.02 && smooth[i].y > 0, el = $("parts"), close = body.sw > .34 * VW;
@@ -1043,9 +1216,14 @@ function loop(now) {
   ctx.fillStyle = "#7cc4ff"; ctx.fillRect(0, 0, W, H);
   if (!DEMO && video.readyState >= 2) { ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, ox, oy, VW * scale, VH * scale); ctx.restore(); }
   if (magic()) { if (phase === "go") game.draw(magicHands, st); else for (const h of magicHands) { const v = toScreen(h.p[any(TIPS)]); sprinkle(v.x, v.y, 60); } drawDust(dt); }
+  else if (stylish() && phase !== "check") {
+    room(game?.bg2(st)); mirror();
+    if (phase === "go") { if (!body || st.pause) st.J = dollJ(body, st.k ? .82 * clamp(st.k, .8, 1.25) : 1); game.draw(body, st); } else drawMe({});
+    drawDust(dt);
+  }
   else if (body && smooth) { drawSkel(); drawHands(); if (phase === "go") game.draw(body, st); }     // mâinile sub ținte, ca numerele să rămână vizibile
   drawBits(dt);
 }
 renderHome();
 requestAnimationFrame(loop);
-if (DEMO) window.__t = { get st() { return st; }, get phase() { return phase; }, get count() { return count; }, get body() { return body; }, get target() { return target; }, db, G, skip() { phaseAt -= 9000; }, M, get W() { return [VW, VH]; } };
+if (DEMO) window.__t = { get st() { return st; }, get phase() { return phase; }, get count() { return count; }, get body() { return body; }, get target() { return target; }, db, G, D, skip() { phaseAt -= 9000; }, M, get W() { return [VW, VH]; } };

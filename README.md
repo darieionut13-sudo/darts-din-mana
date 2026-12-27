@@ -59,6 +59,8 @@ Joc de socotit pentru copii (4–10 ani), pe același principiu: camera urmăre�
 
 - **Magie (toate vârstele):** Micul magician, un joc cu 10 magii. Bobo dă o ghicitoare, copilul face semnul din degete cu una sau ambele mâini (două degete, pumn, palmă deschisă, un deget, inel, deget mare sus, coarne de melc, aripi, acoperiș, inimă), iar ceva apare, dispare, își schimbă culoarea sau se transformă, cu praf magic și stele. După 9 secunde apare poza semnului, iar recunoașterea devine treptat mai îngăduitoare. Folosește MediaPipe Hand Landmarker.
 
+- **Modă (toate vârstele):** Garderoba (64 de piese, cu poză păstrată în album), Stilistul (3 lucruri potrivite pentru ploaie, iarnă, plajă, petrecere, sport sau stradă) și Podiumul (vino spre ecran, mergi înapoi, copiază poza). Hainele sunt purtate de un personaj care copiază mișcările copilului, nu sunt desenate peste imaginea din cameră. Albumul păstrează doar hainele și poziția personajului.
+
 Calculele greșite și cele lente revin mai des. La greșeală, Bobo arată rezultatul cu obiecte și cu un pas de calcul, apoi copilul încearcă din nou. Nivelul crește singur când 80% din calcule sunt știute sau poate fi ales la Pentru părinți, unde se văd și progresul, calculele la care se încurcă și timpul de răspuns. Pot fi mai mulți copii, fiecare cu progresul lui. Totul rămâne pe dispozitiv.
 
-`calcule.js` conține logica de învățare (fără interfață), `magie.js` semnele, desenele și indiciile magiilor, `joc.js` jocurile și camera. `?demo` în adresă pornește jocul fără cameră, pentru teste automate (corpul vine din `window.__lm`).
+`calcule.js` conține logica de învățare (fără interfață), `magie.js` semnele, desenele și indiciile magiilor, `moda.js` hainele și personajul, `joc.js` jocurile și camera. `?demo` în adresă pornește jocul fără cameră, pentru teste automate (corpul vine din `window.__lm`).
