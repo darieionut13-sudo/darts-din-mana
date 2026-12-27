@@ -850,19 +850,67 @@ function drawHandle(ctx, s, r, col, on) {
   ctx.fillStyle = on ? col : "rgba(255,255,255,.85)"; ctx.strokeStyle = col; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7); ctx.fill(); ctx.stroke(); ctx.restore();
 }
-function drawDuoStatus(ctx, c, ok) {
-  const y = 96, x = c.W / 2;
+// Fiecare jucător își face partea lui; nimeni nu poate lua un avans prea mare.
+const duoLead = c => c.easy ? 3 : 2;
+const duoHalf = c => Math.ceil(c.target / 2);
+function duoWaiting(st, c, i) { const pc = st.pc || [0, 0]; return pc[i] >= duoHalf(c) || pc[i] - pc[1 - i] >= duoLead(c); }
+function duoGive(st, c, i, at) {
+  st.pc = st.pc || [0, 0];
+  if (duoWaiting(st, c, i)) return false;
+  st.pc[i]++; st.give = { i, t: c.now }; c.rep(at); return true;
+}
+function duoHint(st, c, txt) {
+  const pc = st.pc || [0, 0], h = duoHalf(c);
+  const w = [0, 1].map(i => duoWaiting(st, c, i));
+  c.hint(w[0] && w[1] ? txt : w[0] ? (pc[0] >= h ? "Jucătorul 1 a terminat! Hai, Jucătorul 2!" : "Jucătorul 1 așteaptă puțin. Hai, Jucătorul 2!")
+    : w[1] ? (pc[1] >= h ? "Jucătorul 2 a terminat! Hai, Jucătorul 1!" : "Jucătorul 2 așteaptă puțin. Hai, Jucătorul 1!") : txt);
+}
+function drawDuoStatus(ctx, c, st) {
+  const pc = st.pc || [0, 0], h = duoHalf(c), y = 96, x = c.W / 2;
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle";
   for (let i = 0; i < 2; i++) {
-    const cx = x + (i ? 44 : -44), on = ok[i];
-    if (on) glow(ctx, "#20b26b", 18);
-    ctx.fillStyle = on ? "#20b26b" : "rgba(255,255,255,.92)"; ctx.strokeStyle = PC[i]; ctx.lineWidth = 6;
-    ctx.beginPath(); ctx.arc(cx, y, 28, 0, 7); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
-    ctx.fillStyle = on ? "#fff" : PC[i]; ctx.font = `800 ${on ? 30 : 26}px "Baloo 2",sans-serif`; ctx.fillText(on ? "✓" : String(i + 1), cx, y + 2);
+    const cx = x + (i ? 58 : -58), wait = duoWaiting(st, c, i), done = pc[i] >= h, flash = st.give && st.give.i === i && c.now - st.give.t < 400;
+    if (flash) glow(ctx, PC[i], 24);
+    ctx.globalAlpha = wait && !done ? .55 : 1;
+    ctx.fillStyle = done ? "#20b26b" : "#fff"; ctx.strokeStyle = PC[i]; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(cx, y, 32 * (flash ? 1.12 : 1), 0, 7); ctx.fill(); ctx.stroke(); ctx.shadowBlur = 0;
+    ctx.fillStyle = done ? "#fff" : PC[i]; ctx.font = `800 24px "Baloo 2",sans-serif`; ctx.fillText(done ? "✓" : `${pc[i]}/${h}`, cx, y + 2);
+    if (wait && !done) { ctx.globalAlpha = 1; ctx.fillStyle = "#fff"; ctx.font = `800 16px "Baloo 2",sans-serif`; ctx.fillText("așteaptă", cx, y + 48); }
+    ctx.globalAlpha = 1;
   }
-  ctx.fillStyle = "#fff"; ctx.font = `800 26px "Baloo 2",sans-serif`; ctx.fillText("+", x, y + 2);
   ctx.restore();
 }
+function drawFire(ctx, x, y, k, t) {
+  ctx.save();
+  for (let i = 0; i < 4 + Math.round(k * 6); i++) {
+    const a = (i % 2 ? 1 : -1) * (.3 + (i % 3) * .2);
+    ctx.save(); ctx.translate(x + (i - 4) * 6, y - 6 - (i % 3) * 6); ctx.rotate(a);
+    if (!spr(ctx, "log", 0, 0, 90)) { ctx.fillStyle = "#7a5230"; ctx.fillRect(-45, -9, 90, 18); }
+    ctx.restore();
+  }
+  const H = 30 + 120 * k, W = 24 + 50 * k;
+  for (const [col, s] of [["#ff5b1f", 1], ["#ffb02e", .7], ["#fff2a8", .4]]) {
+    ctx.fillStyle = col; glow(ctx, "#ff8a3d", 30 * k);
+    ctx.beginPath(); const fl = Math.sin(t / 90) * 6 * s, fl2 = Math.cos(t / 70) * 5;
+    ctx.moveTo(x - W * s, y - 12);
+    ctx.quadraticCurveTo(x - W * s * 1.1, y - H * s * .5, x + fl, y - 12 - H * s + fl2);
+    ctx.quadraticCurveTo(x + W * s * 1.1, y - H * s * .5, x + W * s, y - 12);
+    ctx.fill();
+  }
+  ctx.restore();
+  if (k > .1) { ctx.save(); ctx.fillStyle = "#ffc93c"; for (let i = 0; i < 6; i++) { const p = (t / 900 + i / 6) % 1; ctx.globalAlpha = 1 - p; ctx.beginPath(); ctx.arc(x + Math.sin(i * 2.3 + t / 400) * 30, y - 20 - H * (.6 + p), 3, 0, 7); ctx.fill(); } ctx.restore(); }
+}
+function drawHotBalloon(ctx, mx, by, R, puff) {
+  ctx.save(); ctx.translate(mx, by); ctx.scale(puff, puff);
+  ctx.strokeStyle = "#a0703c"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-R * .5, R * .75); ctx.lineTo(-14, R + 30); ctx.moveTo(R * .5, R * .75); ctx.lineTo(14, R + 30); ctx.stroke();
+  ctx.fillStyle = "#a0703c"; roundRect(ctx, -18, R + 28, 36, 26, 5); ctx.fill();
+  const cols = ["#ff5b5b", "#ffc93c", "#2f7cf6", "#20b26b"];
+  for (let i = 0; i < 4; i++) { ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.ellipse(0, 0, R * (1 - i * .25), R * 1.1, 0, 0, 7); ctx.fill(); }
+  ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.beginPath(); ctx.ellipse(-R * .35, -R * .4, R * .2, R * .35, -.4, 0, 7); ctx.fill();
+  ctx.restore();
+}
+const scrX = (c, b) => c.toScreen(b.hp).x;
+
 function drawWater(ctx, c, y, x0, x1, t) {
   ctx.save(); const g = ctx.createLinearGradient(0, y, 0, c.H); g.addColorStop(0, "#5ec8ff"); g.addColorStop(1, "#1d6fd6");
   ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0, c.H);
@@ -1866,263 +1914,233 @@ const EX = {
     },
   },
 
-  // ===== Seria „Jocuri în doi” (bs = [Jucătorul 1, Jucătorul 2]) =====
-  podprieteni: {
-    name: "Podul prieteniei", color: "#14b8a6", bg: "#d5f5f0", duo: true,
-    short: "Bateți palma unul cu altul, sus și la mijloc. Fiecare palmă pune o scândură la pod.",
-    how: "Podul prieteniei! Stați față în față, la un braț distanță. Bateți palma: o dată sus, o dată la mijloc. Fiecare palmă pune o scândură la pod.",
-    benefit: "brațe, umeri, coordonare în echipă",
-    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [62, 24], lh: [76, 12], re: [40, 46], rh: [36, 60], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
-    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [60, 46], lh: [64, 60], re: [38, 24], rh: [24, 12], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
-    figExtra: `<path d="M6 112h88" stroke="#a0703c" stroke-width="6" stroke-dasharray="8 3"/>`,
-    target: c => c.reps,
-    update(bs, st, c) {
-      const [A, B] = bs, S = duoS(bs);
-      if (!allVis(bs, ["lw", "rw"])) { c.hint("Să vă văd bine mâinile la amândoi."); return; }
-      if (st.armed == null) st.armed = true;
-      st.want = st.want || "mijloc";
-      const ha = innerHand(A, B), hb = innerHand(B, A), d = dist(ha, hb), m = mid(ha, hb);
-      const top = Math.min(A.nose.y, B.nose.y), shY = (A.sh.y + B.sh.y) / 2;
-      st.spot = { x: (A.sh.x + B.sh.x) / 2, y: st.want === "sus" ? top - .3 * A.torso : shY + .15 * A.torso }; st.S = S;
-      const near = (h, o) => Math.abs(h.x - st.spot.x) < Math.abs(o.sh.x - st.spot.x) * .6 + .6 * S;
-      st.ok = [st.armed && near(ha, A), st.armed && near(hb, B)];
-      if (Math.abs(A.sh.x - B.sh.x) > 6 * S) { c.hint("Apropiați-vă unul de altul!"); return; }
-      if (d > 1.2 * S) st.armed = true;
-      if (st.armed && d < (c.easy ? 1.3 : 1.05) * S) {
-        const ok = c.easy || (st.want === "sus" ? m.y < shY : m.y > top);
-        if (ok) { st.armed = false; st.hit = { ...m, t: c.now }; st.want = st.want === "sus" ? "mijloc" : "sus"; st.plankT = c.now; c.sfx("pop"); c.rep(m); return; }
-        c.hint(st.want === "sus" ? "Mai sus! Palma deasupra umerilor!" : "Mai jos, la mijloc!"); return;
-      }
-      c.hint(!st.armed ? "Desfaceți mâinile, apoi încă o palmă!" : st.want === "sus" ? "Bateți palma SUS!" : "Bateți palma la MIJLOC!");
-    },
-    draw(ctx, bs, st, c) {
-      const [A, B] = bs, fy = floorY(c, bs);
-      const xa = c.toScreen(A.hp).x, xb = c.toScreen(B.hp).x, x0 = Math.min(xa, xb), x1 = Math.max(xa, xb);
-      const g0 = x0 + (x1 - x0) * .18, g1 = x1 - (x1 - x0) * .18;
-      drawWater(ctx, c, fy + 26, g0, g1, c.now);
-      ctx.save();
-      for (const [a, b] of [[x0 - 80, g0], [g1, x1 + 80]]) { ctx.fillStyle = "#7a5230"; ctx.fillRect(a, fy, b - a, c.H - fy); ctx.fillStyle = "#4caf50"; ctx.fillRect(a, fy - 6, b - a, 12); }
-      const n = c.target, pw = (g1 - g0) / n;
-      ctx.strokeStyle = "#5a3a1a"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(g0, fy - 30); ctx.quadraticCurveTo((g0 + g1) / 2, fy, g1, fy - 30); ctx.stroke();
-      for (let i = 0; i < c.count; i++) {
-        const age = i === c.count - 1 ? c.now - (st.plankT || 0) : 1e9, drop = age < 350 ? (1 - age / 350) * 120 : 0;
-        const x = g0 + pw * (i + .5), sag = Math.sin(Math.PI * (i + .5) / n) * 10;
-        if (!spr(ctx, "board", x, fy + 4 + sag - drop, pw * .95, Math.PI / 2 * 0, pw * .3)) { ctx.fillStyle = "#c68a4a"; ctx.fillRect(x - pw * .45, fy - 2 + sag - drop, pw * .9, 12); }
-      }
-      ctx.restore();
-      if (st.spot) {
-        const s = c.toScreen(st.spot), r = st.S * c.scale * .7;
-        ctx.save(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 5; ctx.setLineDash([10, 8]); ctx.lineDashOffset = -c.now / 30;
-        ctx.beginPath(); ctx.arc(s.x, Math.max(r + 8, s.y), r, 0, 7); ctx.stroke(); ctx.restore();
-      }
-      if (st.hit && c.now - st.hit.t < 450) { const p = c.toScreen(st.hit); drawShards(ctx, p.x, p.y, c.now - st.hit.t, "#14b8a6", 60); drawBanner(ctx, c, "Bate palma!", "#14b8a6"); }
-    },
-  },
+  // ===== Seria „Jocuri în doi”: fiecare jucător cu obiectele lui (bs = [Jucătorul 1, Jucătorul 2]) =====
   turnul: {
     name: "Turnul în doi", color: "#e05a2b", bg: "#ffe3d6", duo: true,
-    short: "Prindeți cărămida amândoi deodată, fiecare de mânerul lui, și construiți turnul.",
-    how: "Turnul în doi! Apare o cărămidă între voi. Fiecare o prinde de mânerul de pe partea lui, în același timp. Așa o puneți în turn.",
-    benefit: "brațe, umeri, echilibru, lucru în echipă",
-    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [60, 34], lh: [78, 30], re: [40, 46], rh: [36, 60], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
-    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [60, 46], lh: [64, 60], re: [40, 34], rh: [22, 30], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
-    figExtra: `<rect x="38" y="26" width="24" height="12" rx="3" fill="#ff5b5b"/><rect x="40" y="96" width="20" height="10" fill="#ffc93c"/><rect x="40" y="106" width="20" height="10" fill="#20b26b"/>`,
-    target: c => c.reps,
+    short: "Fiecare atinge cărămida care apare lângă el. Cărămizile voastre construiesc împreună un turn.",
+    how: "Turnul în doi! Lângă fiecare dintre voi apare o cărămidă. Atinge-o cu mâna și ea zboară în turn. Construiți turnul împreună!",
+    benefit: "brațe, umeri, echilibru, viteză",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [62, 26], lh: [76, 14], re: [40, 46], rh: [36, 60], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
+    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [60, 46], lh: [64, 60], re: [38, 26], rh: [24, 14], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
+    figExtra: `<rect x="38" y="84" width="24" height="10" fill="#ff5b5b"/><rect x="38" y="94" width="24" height="10" fill="#ffc93c"/><rect x="38" y="104" width="24" height="10" fill="#2f7cf6"/>`,
+    target: c => c.reps * 2,
     update(bs, st, c) {
-      const [A, B] = bs, S = duoS(bs);
       if (!allVis(bs, ["lw", "rw"])) { c.hint("Să vă văd bine mâinile la amândoi."); return; }
-      if (!st.blk) st.blk = { h: rnd(0, 1), col: BRICK[c.count % BRICK.length], t: c.now };
-      const gap = Math.abs(A.sh.x - B.sh.x), dir = Math.sign(A.sh.x - B.sh.x) || 1, reach = Math.min(1.1 * S, gap * .4);
-      const top = Math.min(A.nose.y, B.nose.y) - .1 * A.torso, bot = (A.sh.y + B.sh.y) / 2 + .55 * A.torso, y = top + (bot - top) * st.blk.h;
-      st.hA = { x: A.sh.x - dir * reach, y }; st.hB = { x: B.sh.x + dir * reach, y }; st.c = mid(st.hA, st.hB); st.hw = Math.abs(st.hA.x - st.hB.x) / 2;
-      const r = (c.easy ? 1.05 : .85) * S; st.r = r;
-      if ([A.lw, A.rw].some(w => dist(w, st.hA) < r)) st.lastA = c.now;
-      if ([B.lw, B.rw].some(w => dist(w, st.hB) < r)) st.lastB = c.now;
-      st.tA = c.now - (st.lastA || 0) < 350; st.tB = c.now - (st.lastB || 0) < 350; st.ok = [st.tA, st.tB];
-      st.hold = st.tA && st.tB ? (st.hold || 0) + c.dt : 0;
-      if (st.hold > .25) { st.fly = { from: st.c, t: c.now, col: st.blk.col }; st.blk = null; st.hold = 0; st.lastA = st.lastB = 0; c.sfx("drum"); c.rep(st.c); return; }
-      c.hint(st.tA && !st.tB ? "Jucătorul 2, prinde și tu mânerul tău!" : st.tB && !st.tA ? "Jucătorul 1, prinde și tu mânerul tău!" : "Fiecare atinge mânerul de culoarea lui!");
+      st.p = st.p || [{}, {}]; st.cols = st.cols || []; st.fly = st.fly || [];
+      bs.forEach((b, i) => {
+        const q = st.p[i];
+        if (!q.br) { const s = Math.random() < .5 ? -1 : 1; q.br = { dx: s * rnd(.8, 1.2), dy: rnd(-.75, .35), t: c.now, col: BRICK[(Math.random() * BRICK.length) | 0] }; }
+        q.pos = { x: Math.min(c.VW * .93, Math.max(c.VW * .07, b.sh.x + q.br.dx * b.sw)), y: Math.max(c.VH * .2, b.sh.y + q.br.dy * b.torso) };
+        q.r = (c.easy ? 1.0 : .8) * b.sw; q.wait = duoWaiting(st, c, i);
+        if (!q.wait && c.now - q.br.t > 300 && [b.lw, b.rw].some(w => dist(w, q.pos) < q.r)) {
+          const col = q.br.col, from = q.pos;
+          q.br = null; st.cols.push(col); st.fly.push({ from, t: c.now, col }); c.sfx("drum"); duoGive(st, c, i, from);
+        }
+      });
+      duoHint(st, c, "Fiecare atinge cărămida de lângă el!");
     },
     draw(ctx, bs, st, c) {
-      const fy = floorY(c, bs), mx = c.toScreen(st.c || bs[0].sh).x;
-      const bw = Math.min(130, Math.max(70, (st.hw || 60) * c.scale * .9)), bh = Math.min(bw * .4, (fy - 90) * .65 / c.target);
+      const fy = floorY(c, bs), mx = (scrX(c, bs[0]) + scrX(c, bs[1])) / 2;
+      const bw = Math.min(120, Math.max(70, Math.abs(scrX(c, bs[0]) - scrX(c, bs[1])) * .28)), bh = Math.min(bw * .4, (fy - 120) * .7 / c.target);
       ctx.save(); ctx.fillStyle = "rgba(90,60,30,.85)"; roundRect(ctx, mx - bw * .7, fy - 6, bw * 1.4, 14, 6); ctx.fill(); ctx.restore();
-      const landed = st.fly && c.now - st.fly.t < 500 ? c.count - 1 : c.count;
-      for (let i = 0; i < landed; i++) drawBrick(ctx, mx + Math.sin(i * 1.7) * 4, fy - 6 - bh * (i + .5), bw, bh, BRICK[i % BRICK.length]);
-      if (st.fly && c.now - st.fly.t < 500) {
-        const k = (c.now - st.fly.t) / 500, f = c.toScreen(st.fly.from), ty = fy - 6 - bh * (c.count - .5);
-        drawBrick(ctx, f.x + (mx - f.x) * k, f.y + (ty - f.y) * k - Math.sin(k * Math.PI) * 60, bw, bh, st.fly.col);
+      const cols = st.cols || [], flying = (st.fly || []).filter(f => c.now - f.t < 500).length;
+      for (let i = 0; i < cols.length - flying; i++) drawBrick(ctx, mx + Math.sin(i * 1.7) * 4, fy - 6 - bh * (i + .5), bw, bh, cols[i]);
+      (st.fly || []).forEach((f, j, arr) => {
+        const k = (c.now - f.t) / 500; if (k >= 1) return;
+        const idx = cols.length - (arr.length - j), p = c.toScreen(f.from), ty = fy - 6 - bh * (idx + .5);
+        drawBrick(ctx, p.x + (mx - p.x) * k, p.y + (ty - p.y) * k - Math.sin(k * Math.PI) * 80, bw, bh, f.col);
+      });
+      if (st.fly && st.fly.length > 20) st.fly = st.fly.slice(-6);
+      (st.p || []).forEach((q, i) => {
+        if (!q.br || !q.pos) return;
+        const s = c.toScreen(q.pos), born = Math.min(1, (c.now - q.br.t) / 300), w = q.r * c.scale * 1.5;
+        ctx.save(); ctx.globalAlpha = q.wait ? .35 : born;
+        glow(ctx, PC[i], 22); ctx.strokeStyle = PC[i]; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(s.x, s.y, q.r * c.scale * (1 + .06 * Math.sin(c.now / 200)), 0, 7); ctx.stroke(); ctx.shadowBlur = 0;
+        drawBrick(ctx, s.x, s.y + Math.sin(c.now / 300 + i) * 4, w, w * .42, q.br.col); ctx.restore();
+      });
+    },
+  },
+  podprieteni: {
+    name: "Podul prieteniei", color: "#14b8a6", bg: "#d5f5f0", duo: true,
+    short: "Fiecare întinde brațele lateral, ca un T, apoi le lasă jos. Fiecare T pune o scândură la pod, de pe malul lui.",
+    how: "Podul prieteniei! Fiecare stă pe malul lui. Întinde brațele lateral, ca litera T, apoi lasă-le jos. Cu fiecare T pui o scândură. Podurile voastre se întâlnesc la mijloc!",
+    benefit: "umeri, spatele de sus, postură",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [34, 34], lh: [16, 34], re: [66, 34], rh: [84, 34], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
+    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [34, 34], lh: [16, 34], re: [66, 34], rh: [84, 34], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
+    figExtra: `<path d="M6 112h88" stroke="#a0703c" stroke-width="6" stroke-dasharray="8 3"/>`,
+    target: c => c.reps * 2,
+    update(bs, st, c) {
+      if (!allVis(bs, ["lw", "rw"])) { c.hint("Să vă văd bine mâinile la amândoi."); return; }
+      st.p = st.p || [{ armed: true }, { armed: true }];
+      bs.forEach((b, i) => {
+        const q = st.p[i];
+        q.T = [b.lw, b.rw].every(w => Math.abs(w.y - b.sh.y) < (c.easy ? .6 : .45) * b.torso && Math.abs(w.x - b.sh.x) > (c.easy ? .9 : 1.1) * b.sw);
+        if ([b.lw, b.rw].every(w => w.y > b.sh.y + .35 * b.torso)) q.armed = true;
+        q.wait = duoWaiting(st, c, i);
+        if (q.T && q.armed && !q.wait) { q.armed = false; q.plankT = c.now; c.sfx("pop"); duoGive(st, c, i, b.sh); }
+      });
+      duoHint(st, c, "Brațele lateral, ca un T, apoi jos!");
+    },
+    draw(ctx, bs, st, c) {
+      const fy = floorY(c, bs), xs = bs.map(b => scrX(c, b)), L = xs[0] < xs[1] ? 0 : 1, x0 = Math.min(...xs), x1 = Math.max(...xs);
+      const g0 = x0 + (x1 - x0) * .15, g1 = x1 - (x1 - x0) * .15, half = duoHalf(c), pw = (g1 - g0) / (half * 2);
+      drawWater(ctx, c, fy + 26, g0, g1, c.now);
+      ctx.save();
+      for (const [a, b] of [[x0 - 90, g0], [g1, x1 + 90]]) { ctx.fillStyle = "#7a5230"; ctx.fillRect(a, fy, b - a, c.H - fy); ctx.fillStyle = "#4caf50"; ctx.fillRect(a, fy - 6, b - a, 12); }
+      const pc = st.pc || [0, 0];
+      for (const i of [0, 1]) {
+        const fromLeft = i === L, q = (st.p || [])[i] || {};
+        for (let k = 0; k < pc[i]; k++) {
+          const age = k === pc[i] - 1 ? c.now - (q.plankT || 0) : 1e9, drop = age < 350 ? (1 - age / 350) * 120 : 0;
+          const x = fromLeft ? g0 + pw * (k + .5) : g1 - pw * (k + .5);
+          ctx.save(); ctx.globalAlpha = 1;
+          if (!spr(ctx, "board", x, fy + 4 - drop, pw * .95, 0, pw * .32)) { ctx.fillStyle = "#c68a4a"; ctx.fillRect(x - pw * .45, fy - 2 - drop, pw * .9, 12); }
+          ctx.fillStyle = PC[i]; ctx.fillRect(x - pw * .45, fy + 12 - drop, pw * .9, 4); ctx.restore();
+        }
       }
-      if (st.blk && st.hA) {
-        const a = c.toScreen(st.hA), b = c.toScreen(st.hB), m = c.toScreen(st.c), w = Math.max(80, Math.abs(a.x - b.x)), h = Math.min(60, w * .3);
-        const born = Math.min(1, (c.now - st.blk.t) / 250), wob = st.hold ? Math.sin(c.now / 40) * 2 : 0;
-        ctx.save(); ctx.globalAlpha = born; ctx.strokeStyle = "#5a3a1a"; ctx.lineWidth = 6;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        drawBrick(ctx, m.x + wob, m.y, w * .62, h, st.blk.col); ctx.restore();
-        const r = st.r * c.scale * .6;
-        drawHandle(ctx, a, r, PC[0], st.tA); drawHandle(ctx, b, r, PC[1], st.tB);
-        if (st.hold) { ctx.save(); ctx.strokeStyle = "#fff"; ctx.lineWidth = 8; ctx.beginPath(); ctx.arc(m.x, m.y - h, 22, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.min(1, st.hold / .25)); ctx.stroke(); ctx.restore(); }
-      }
+      ctx.restore();
+      (st.p || []).forEach((q, i) => { if (q.T) { const s = c.toScreen(bs[i].sh); drawBanner(ctx, { W: s.x * 2, H: c.H }, "T!", PC[i]); } });
+      if (pc[0] + pc[1] >= c.target) drawBanner(ctx, c, "Podul e gata!", "#14b8a6");
     },
   },
   fierastrau: {
-    name: "Fierăstrăul", color: "#a0703c", bg: "#f6e8d6", duo: true,
-    short: "Țineți un fierăstrău mare între voi: unul trage, celălalt împinge, pe rând, până tăiați bușteanul.",
-    how: "Fierăstrăul! Prindeți împreună fierăstrăul dintre voi. Când unul trage mâna spre el, celălalt o întinde. Apoi invers. Tăiem bușteanul!",
-    benefit: "spate, umeri, brațe, ritm în echipă",
-    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [62, 46], lh: [80, 52], re: [40, 46], rh: [36, 60], lk: [45, 88], lf: [40, 110], rk: [55, 88], rf: [60, 110] },
-    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [60, 46], lh: [64, 60], re: [44, 46], rh: [36, 52], lk: [45, 88], lf: [40, 110], rk: [55, 88], rf: [60, 110] },
-    figExtra: `<path d="M40 64h36" stroke="#9aa0aa" stroke-width="5"/><rect x="34" y="84" width="34" height="14" rx="7" fill="#8a5d34"/>`,
-    target: c => c.reps,
+    name: "Focul de tabără", color: "#e0641a", bg: "#ffe6d2", duo: true,
+    short: "Fiecare taie lemne cu toporul: mâinile sus, apoi jos, cu putere. Lemnele aprind focul de tabără.",
+    how: "Focul de tabără! Fiecare are buștenii lui. Ridică mâinile împreunate sus, deasupra capului, apoi coboară-le cu putere, ca un tăietor de lemne. Fiecare lemn face focul mai mare!",
+    benefit: "abdomen, spate, umeri, tot corpul",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [44, 20], lh: [50, 6], re: [56, 20], rh: [50, 6], lk: [42, 88], lf: [38, 110], rk: [58, 88], rf: [62, 110] },
+    fig2: { h: [50, 30], n: [50, 42], hip: [50, 70], le: [44, 56], lh: [50, 72], re: [56, 56], rh: [50, 72], lk: [42, 90], lf: [38, 110], rk: [58, 90], rf: [62, 110] },
+    figExtra: `<path d="M40 112q10-26 10-26q2 14 10 26z" fill="#ff8a3d"/>`,
+    target: c => c.reps * 2,
     update(bs, st, c) {
-      const [A, B] = bs;
       if (!allVis(bs, ["lw", "rw"])) { c.hint("Să vă văd bine mâinile la amândoi."); return; }
-      const ha = innerHand(A, B), hb = innerHand(B, A);
-      const ea = Math.abs(ha.x - A.sh.x) / A.sw, eb = Math.abs(hb.x - B.sh.x) / B.sw;
-      st.ha = ha; st.hb = hb;
-      const lo = c.easy ? .95 : .85, hi = c.easy ? .5 : .6, gapN = c.easy ? .3 : .4;
-      const s = ea < lo && eb > hi && eb - ea > gapN ? "A" : eb < lo && ea > hi && ea - eb > gapN ? "B" : null;
-      const next = st.last === "A" ? "B" : "A";
-      st.ok = next === "A" ? [ea < lo, eb > hi] : [ea > hi, eb < lo];
-      if (s && s !== st.last) {
-        const first = st.last == null; st.last = s;
-        if (!first) { st.cut = c.now; c.sfx("whoosh"); c.rep(mid(ha, hb)); return; }
-      }
-      c.hint(st.last == null ? "Jucătorul 1 trage mâna spre el, Jucătorul 2 o întinde!" : st.last === "A" ? "Acum trage Jucătorul 2, Jucătorul 1 întinde!" : "Acum trage Jucătorul 1, Jucătorul 2 întinde!");
+      st.p = st.p || [{}, {}]; st.wood = st.wood || [];
+      bs.forEach((b, i) => {
+        const q = st.p[i], need = c.easy ? "some" : "every";
+        q.upNow = [b.lw, b.rw][need](w => w.y < b.nose.y + (c.easy ? .15 : 0) * b.torso);
+        if (q.upNow) q.up = true;
+        const low = [b.lw, b.rw][need](w => w.y > b.hp.y - (c.easy ? .3 : .15) * b.torso);
+        q.wait = duoWaiting(st, c, i);
+        if (q.up && low && !q.wait) { q.up = false; q.chop = c.now; st.wood.push({ i, t: c.now }); c.sfx("punch"); duoGive(st, c, i, b.hp); }
+      });
+      duoHint(st, c, "Mâinile sus, deasupra capului… și jos, cu putere!");
     },
     draw(ctx, bs, st, c) {
-      const [A, B] = bs, fy = floorY(c, bs), mx = (c.toScreen(A.hp).x + c.toScreen(B.hp).x) / 2;
-      const lw = Math.min(260, Math.abs(c.toScreen(A.hp).x - c.toScreen(B.hp).x) * .45), ly = fy - 70;
-      ctx.save(); ctx.strokeStyle = "#6b4423"; ctx.lineWidth = 8;
-      for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(mx + s * lw * .3 - 18, fy); ctx.lineTo(mx + s * lw * .3 + 18, ly + 10); ctx.moveTo(mx + s * lw * .3 + 18, fy); ctx.lineTo(mx + s * lw * .3 - 18, ly + 10); ctx.stroke(); }
-      ctx.restore();
-      const k = Math.min(1, c.count / c.target), split = c.count >= c.target ? 1 : 0;
-      if (!spr(ctx, "log", mx, ly, lw)) drawLog(ctx, mx, ly, lw, lw * .3, 0);
-      ctx.save(); ctx.fillStyle = "rgba(60,35,15,.9)"; const lh = lw * .4;
-      ctx.beginPath(); ctx.moveTo(mx - 6, ly - lh / 2); ctx.lineTo(mx + 6, ly - lh / 2); ctx.lineTo(mx + 2, ly - lh / 2 + lh * k); ctx.lineTo(mx - 2, ly - lh / 2 + lh * k); ctx.fill(); ctx.restore();
-      if (st.ha) {
-        const a = c.toScreen(st.ha), b = c.toScreen(st.hb), bx = Math.min(Math.max(mx, Math.min(a.x, b.x)), Math.max(a.x, b.x));
-        ctx.save(); ctx.lineCap = "round";
-        ctx.strokeStyle = "#c9d2dc"; ctx.lineWidth = 14; ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        ctx.strokeStyle = "#8a96a6"; ctx.lineWidth = 2; const n = Math.floor(dist(a, b) / 10);
-        ctx.beginPath(); for (let i = 0; i <= n; i++) { const t = i / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t + 7; ctx.lineTo(x, y + (i % 2 ? 6 : 0)); } ctx.stroke();
-        for (const [p, col] of [[a, PC[0]], [b, PC[1]]]) { ctx.fillStyle = col; roundRect(ctx, p.x - 12, p.y - 16, 24, 32, 8); ctx.fill(); }
-        ctx.restore();
-        if (st.cut && c.now - st.cut < 600) {
-          const t = (c.now - st.cut) / 600; ctx.save(); ctx.fillStyle = "#e0b27a";
-          for (let i = 0; i < 14; i++) { const ang = i * 2.4; ctx.globalAlpha = 1 - t; ctx.beginPath(); ctx.arc(mx + Math.cos(ang) * 40 * t, ly - lh / 2 + Math.abs(Math.sin(ang)) * 80 * t * t + 10, 3, 0, 7); ctx.fill(); }
-          ctx.restore();
-        }
-      }
+      const fy = floorY(c, bs), xs = bs.map(b => scrX(c, b)), mx = (xs[0] + xs[1]) / 2;
+      const n = (st.pc || [0, 0])[0] + (st.pc || [0, 0])[1];
+      st.k = (st.k || 0) + (n / c.target - (st.k || 0)) * .06;
+      drawFire(ctx, mx, fy, st.k, c.now);
+      bs.forEach((b, i) => {
+        const q = (st.p || [])[i] || {}, x = xs[i] + (xs[i] < mx ? -1 : 1) * b.sw * c.scale * .9, y = fy - 22, age = c.now - (q.chop || -1e9);
+        ctx.save(); ctx.fillStyle = "#8a5d34"; roundRect(ctx, x - 34, y - 6, 68, 28, 8); ctx.fill(); ctx.fillStyle = "#e0b27a"; ctx.beginPath(); ctx.ellipse(x, y - 6, 34, 9, 0, 0, 7); ctx.fill(); ctx.restore();
+        if (age < 500) {
+          const k = age / 500;
+          for (const s of [-1, 1]) { ctx.save(); ctx.globalAlpha = 1 - k; ctx.translate(x + s * 40 * k, y - 30 - Math.sin(k * Math.PI) * 50); ctx.rotate(s * k * 2); if (!spr(ctx, "log", 0, 0, 50)) { ctx.fillStyle = "#8a5d34"; ctx.fillRect(-25, -8, 50, 16); } ctx.restore(); }
+          const p = k; ctx.save(); ctx.translate(x + (mx - x) * p, y - 30 + (fy - 30 - y) * p - Math.sin(p * Math.PI) * 90); ctx.rotate(p * 6); spr(ctx, "log", 0, 0, 46); ctx.restore();
+        } else { ctx.save(); ctx.translate(x, y - 24); ctx.rotate(Math.PI / 2); if (!spr(ctx, "log", 0, 0, 46)) { ctx.fillStyle = "#8a5d34"; ctx.fillRect(-23, -10, 46, 20); } ctx.restore(); }
+        if (q.up) { ctx.save(); ctx.fillStyle = PC[i]; ctx.font = `800 26px "Baloo 2",sans-serif`; ctx.textAlign = "center"; ctx.fillText("Jos!", x, y - 70); ctx.restore(); }
+      });
     },
   },
   balansoar: {
-    name: "Balansoarul", color: "#8b5cf6", bg: "#ece3ff", duo: true,
-    short: "Pe rând: unul se lasă jos în genuflexiune, celălalt stă sus. Ca pe balansoar!",
-    how: "Balansoarul! Când Jucătorul 1 se lasă jos, Jucătorul 2 stă drept. Apoi invers. Așa se leagănă balansoarul și mingea adună stele.",
-    benefit: "picioare, fesieri, ritm în echipă",
+    name: "Grădina noastră", color: "#20b26b", bg: "#d6f5e5", duo: true,
+    short: "Fiecare face genuflexiuni: la fiecare coborâre plantezi o floare în straturile tale.",
+    how: "Grădina noastră! Fiecare are stratul lui de flori. Lasă-te jos, în genuflexiune, și ridică-te. La fiecare coborâre răsare o floare. Faceți împreună o grădină!",
+    benefit: "picioare, fesieri, echilibru",
     fig: { h: [50, 40], n: [50, 52], hip: [50, 80], le: [40, 58], lh: [32, 70], re: [60, 58], rh: [68, 70], lk: [36, 90], lf: [42, 110], rk: [64, 90], rf: [58, 110] },
-    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [38, 22], lh: [30, 8], re: [62, 22], rh: [70, 8], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
-    figExtra: `<path d="M8 112l84-14" stroke="#8b5cf6" stroke-width="5"/><path d="M44 116l6-12 6 12z" fill="#5b33b8"/>`,
-    target: c => c.reps,
+    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [40, 46], lh: [36, 60], re: [60, 46], rh: [64, 60], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
+    figExtra: `<circle cx="20" cy="108" r="6" fill="#ff5b5b"/><circle cx="50" cy="108" r="6" fill="#ffc93c"/><circle cx="80" cy="108" r="6" fill="#8b5cf6"/>`,
+    target: c => c.reps * 2,
     update(bs, st, c) {
-      const [A, B] = bs;
       if (!allVis(bs, ["lh", "rh"])) { c.hint("Să vă văd pe amândoi, cu tot cu picioare."); return; }
-      const sa = squatOf(st, 0, A, c), sb = squatOf(st, 1, B, c);
-      st.sa = sa; st.sb = sb;
-      const s = sa === "down" && sb !== "down" ? "A" : sb === "down" && sa !== "down" ? "B" : null;
-      if (s) st.side = s;
-      const next = st.last === "A" ? "B" : st.last === "B" ? "A" : null;
-      st.ok = next === "A" ? [sa === "down", sb !== "down"] : next === "B" ? [sa !== "down", sb === "down"] : [sa === "down" || sb === "down", sa === "down" || sb === "down"];
-      if (s && s !== st.last) { st.last = s; st.hit = c.now; c.sfx("bell"); c.rep(s === "A" ? A.hp : B.hp); return; }
-      c.hint(sa === "down" && sb === "down" ? "Doar unul jos! Celălalt stă sus." : st.last === "A" ? "Acum Jucătorul 2 jos, Jucătorul 1 sus!" : st.last === "B" ? "Acum Jucătorul 1 jos, Jucătorul 2 sus!" : "Unul dintre voi se lasă jos, celălalt stă sus!");
+      st.p = st.p || [{ armed: true }, { armed: true }];
+      bs.forEach((b, i) => {
+        const q = st.p[i], s = squatOf(st, i, b, c); q.s = s;
+        if (s === "up") q.armed = true;
+        q.wait = duoWaiting(st, c, i);
+        if (s === "down" && q.armed && !q.wait) { q.armed = false; (q.fl = q.fl || []).push({ t: c.now, col: BRICK[(q.fl ? q.fl.length : 0) % BRICK.length] }); c.sfx("pop"); duoGive(st, c, i, b.hp); }
+      });
+      duoHint(st, c, "Jos în genuflexiune, apoi sus! Plantați flori!");
     },
     draw(ctx, bs, st, c) {
-      const [A, B] = bs, fy = floorY(c, bs), xa = c.toScreen(A.hp).x, xb = c.toScreen(B.hp).x, mx = (xa + xb) / 2;
-      const L = Math.min(Math.abs(xb - xa) * .9, c.W * .8);
-      const want = st.side === "A" ? (xa < xb ? -1 : 1) : st.side === "B" ? (xb < xa ? -1 : 1) : 0;
-      st.tilt = (st.tilt || 0) + (want * .22 - (st.tilt || 0)) * .12;
-      st.ball = st.ball == null ? 0 : st.ball + (-Math.sign(st.tilt) * .9 * Math.min(1, Math.abs(st.tilt) / .2) - st.ball) * .05;
-      const py = fy - 40;
-      ctx.save(); ctx.fillStyle = "#5b33b8"; ctx.beginPath(); ctx.moveTo(mx - 34, fy); ctx.lineTo(mx + 34, fy); ctx.lineTo(mx, py); ctx.fill();
-      ctx.translate(mx, py); ctx.rotate(-st.tilt);
-      const g = ctx.createLinearGradient(0, -10, 0, 10); g.addColorStop(0, "#b794ff"); g.addColorStop(1, "#7044d6");
-      ctx.fillStyle = g; roundRect(ctx, -L / 2, -10, L, 18, 9); ctx.fill();
-      for (const [s, col] of [[-1, xa < xb ? PC[0] : PC[1]], [1, xa < xb ? PC[1] : PC[0]]]) { ctx.fillStyle = col; roundRect(ctx, s * L / 2 - (s > 0 ? 50 : 0), -26, 50, 18, 8); ctx.fill(); }
-      const bx = -st.ball * L * .4;
-      if (!spr(ctx, "soccer", bx, -34, 46, bx / 23)) { ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(bx, -34, 23, 0, 7); ctx.fill(); }
-      ctx.restore();
-      if (st.hit && c.now - st.hit < 500) {
-        const t = (c.now - st.hit) / 500; ctx.save(); ctx.globalAlpha = 1 - t; ctx.fillStyle = "#ffc93c";
-        ctx.font = `800 34px "Baloo 2",sans-serif`; ctx.textAlign = "center"; ctx.fillText("★", mx, py - 70 - 60 * t); ctx.restore();
-      }
+      const fy = floorY(c, bs), half = duoHalf(c);
+      bs.forEach((b, i) => {
+        const q = (st.p || [])[i] || {}, x = scrX(c, b), w = Math.max(160, b.sw * c.scale * 3);
+        ctx.save(); ctx.fillStyle = "#6b4423"; roundRect(ctx, x - w / 2, fy - 4, w, 30, 12); ctx.fill(); ctx.strokeStyle = PC[i]; ctx.lineWidth = 4; ctx.stroke(); ctx.restore();
+        const fl = q.fl || [];
+        for (let k = 0; k < half; k++) {
+          const fx = x - w / 2 + w * (k + .5) / half;
+          if (k >= fl.length) { ctx.save(); ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.beginPath(); ctx.arc(fx, fy + 4, 5, 0, 7); ctx.fill(); ctx.restore(); continue; }
+          const g = Math.min(1, (c.now - fl[k].t) / 600), r = Math.min(22, w / half * .4) * (.3 + .7 * g);
+          drawFlower(ctx, fx, fy - r * 2 * g, r, fl[k].col, c.now + k * 300);
+        }
+        if (q.s === "down") { ctx.save(); ctx.fillStyle = "#fff"; ctx.font = `800 22px "Baloo 2",sans-serif`; ctx.textAlign = "center"; ctx.fillText("Sus!", x, fy - 90); ctx.restore(); }
+      });
     },
   },
   balon: {
     name: "Balonul cu aer cald", color: "#ff5b5b", bg: "#ffe0e0", duo: true,
-    short: "Pompați împreună: jos amândoi deodată, apoi sus. Umflați balonul ca să zboare!",
-    how: "Balonul cu aer cald! Pompa merge doar dacă lucrați împreună. Lăsați-vă jos amândoi deodată, apoi ridicați-vă. Balonul se umflă!",
-    benefit: "picioare, fesieri, sincronizare",
-    fig: { h: [50, 40], n: [50, 52], hip: [50, 80], le: [40, 58], lh: [40, 72], re: [60, 58], rh: [60, 72], lk: [36, 90], lf: [42, 110], rk: [64, 90], rf: [58, 110] },
-    fig2: { h: [50, 40], n: [50, 52], hip: [50, 80], le: [40, 58], lh: [40, 72], re: [60, 58], rh: [60, 72], lk: [36, 90], lf: [42, 110], rk: [64, 90], rf: [58, 110] },
+    short: "Fiecare ridică genunchii sus, pe rând, și apasă pompa lui. Umflați balonul ca să zboare!",
+    how: "Balonul cu aer cald! Fiecare are pompa lui la picioare. Ridică un genunchi sus, apoi celălalt, ca la marș. Fiecare genunchi umflă balonul!",
+    benefit: "picioare, abdomen, inimă",
+    fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [40, 46], lh: [36, 60], re: [60, 46], rh: [64, 60], lk: [44, 88], lf: [44, 110], rk: [62, 66], rf: [62, 88] },
+    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [40, 46], lh: [36, 60], re: [60, 46], rh: [64, 60], lk: [38, 66], lf: [38, 88], rk: [56, 88], rf: [56, 110] },
     figExtra: `<circle cx="50" cy="20" r="16" fill="#ff5b5b"/><path d="M42 33l4 8h8l4-8" stroke="#a0703c" fill="none" stroke-width="2"/><rect x="45" y="40" width="10" height="7" fill="#a0703c"/>`,
-    target: c => c.reps,
+    target: c => c.reps * 2,
     update(bs, st, c) {
-      const [A, B] = bs;
-      if (!allVis(bs, ["lh", "rh"])) { c.hint("Să vă văd pe amândoi, cu tot cu picioare."); return; }
-      const sa = squatOf(st, 0, A, c), sb = squatOf(st, 1, B, c);
-      st.sa = sa; st.sb = sb; st.pumpT = st.pumpT || 0;
-      if (sa === "down") st.dA = c.now; if (sb === "down") st.dB = c.now;
-      const gotA = (st.dA || 0) > st.pumpT, gotB = (st.dB || 0) > st.pumpT, win = c.easy ? 2500 : 1600;
-      st.ok = [gotA, gotB];
-      if (gotA && gotB && Math.abs(st.dA - st.dB) < win && sa !== "down" && sb !== "down") { st.pumpT = st.pump = c.now; c.sfx("whoosh"); c.rep(mid(A.sh, B.sh)); return; }
-      if (gotA && gotB && Math.abs(st.dA - st.dB) >= win) { st.pumpT = c.now; c.miss("Împreună! Jos amândoi deodată."); return; }
-      c.hint(gotA && gotB ? "Sus amândoi!" : gotA ? "Jucătorul 2, jos și tu! Pompați împreună!" : gotB ? "Jucătorul 1, jos și tu! Pompați împreună!" : "Jos amândoi, deodată!");
+      if (!allVis(bs, ["lh", "rh", "lk", "rk"])) { c.hint("Să vă văd pe amândoi, și genunchii."); return; }
+      st.p = st.p || [{ armed: true }, { armed: true }];
+      bs.forEach((b, i) => {
+        const q = st.p[i], ky = Math.min(b.lk.y, b.rk.y);
+        q.knee = ky < b.hp.y + (c.easy ? .42 : .3) * b.torso;
+        if (ky > b.hp.y + .5 * b.torso) q.armed = true;
+        q.wait = duoWaiting(st, c, i);
+        if (q.knee && q.armed && !q.wait) { q.armed = false; q.pump = c.now; c.sfx("whoosh"); duoGive(st, c, i, b.hp); }
+      });
+      duoHint(st, c, "Genunchiul sus, ca la marș! Pompați!");
     },
     draw(ctx, bs, st, c) {
-      const [A, B] = bs, fy = floorY(c, bs), xa = c.toScreen(A.hp).x, xb = c.toScreen(B.hp).x, mx = (xa + xb) / 2;
-      const k = c.count / c.target; st.k = (st.k || 0) + (k - (st.k || 0)) * .08;
-      const R = 40 + 90 * st.k, by = Math.max(R + 70, fy - 200 - R * .3) - (c.count >= c.target ? 0 : 0) + Math.sin(c.now / 500) * 4 * st.k, puff = st.pump && c.now - st.pump < 300 ? 1 + .08 * Math.sin((c.now - st.pump) / 300 * Math.PI) : 1;
-      for (const [x, s, col] of [[xa, st.sa, xa < xb ? PC[0] : PC[0]], [xb, st.sb, PC[1]]]) {
-        const px = x + (x < mx ? 70 : -70), down = s === "down" ? 1 : s === "mid" ? .5 : 0;
-        ctx.save(); ctx.fillStyle = "#e3ebf5"; roundRect(ctx, px - 16, fy - 90, 32, 90, 8); ctx.fill(); ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.stroke();
-        ctx.fillStyle = col; ctx.fillRect(px - 4, fy - 130 + 40 * down, 8, 50); roundRect(ctx, px - 26, fy - 138 + 40 * down, 52, 12, 6); ctx.fill();
-        ctx.strokeStyle = "#555"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px, fy - 4); ctx.quadraticCurveTo((px + mx) / 2, fy + 10, mx, by + R + 40); ctx.stroke(); ctx.restore();
-      }
-      ctx.save(); ctx.translate(mx, by); ctx.scale(puff, puff);
-      ctx.strokeStyle = "#a0703c"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-R * .5, R * .75); ctx.lineTo(-14, R + 30); ctx.moveTo(R * .5, R * .75); ctx.lineTo(14, R + 30); ctx.stroke();
-      ctx.fillStyle = "#a0703c"; roundRect(ctx, -18, R + 28, 36, 26, 5); ctx.fill();
-      const cols = ["#ff5b5b", "#ffc93c", "#2f7cf6", "#20b26b"];
-      for (let i = 0; i < 4; i++) { ctx.fillStyle = cols[i]; ctx.beginPath(); ctx.ellipse(0, 0, R * (1 - i * .25), R * 1.1, 0, 0, 7); ctx.fill(); }
-      ctx.fillStyle = "rgba(255,255,255,.3)"; ctx.beginPath(); ctx.ellipse(-R * .35, -R * .4, R * .2, R * .35, -.4, 0, 7); ctx.fill();
-      ctx.restore();
-      if (st.pump && c.now - st.pump < 600) { const t = (c.now - st.pump) / 600; ctx.save(); ctx.globalAlpha = 1 - t; ctx.fillStyle = "#fff"; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.arc(mx + (i - 2) * 30, by + R + 60 + t * 30, 10 + t * 14, 0, 7); ctx.fill(); } ctx.restore(); }
+      const fy = floorY(c, bs), xs = bs.map(b => scrX(c, b)), mx = (xs[0] + xs[1]) / 2;
+      const n = (st.pc || [0, 0])[0] + (st.pc || [0, 0])[1];
+      st.k = (st.k || 0) + (n / c.target - (st.k || 0)) * .08;
+      const R = 40 + 90 * st.k, by = Math.max(R + 150, fy - 230 - R * .3) + Math.sin(c.now / 500) * 4 * st.k;
+      const last = st.give && c.now - st.give.t < 300 ? 1 + .06 * Math.sin((c.now - st.give.t) / 300 * Math.PI) : 1;
+      bs.forEach((b, i) => {
+        const q = (st.p || [])[i] || {}, px = xs[i] + (xs[i] < mx ? -1 : 1) * Math.max(60, b.sw * c.scale * .9), age = c.now - (q.pump || -1e9), press = age < 300 ? Math.sin(age / 300 * Math.PI) : 0;
+        ctx.save(); ctx.fillStyle = "#555"; roundRect(ctx, px - 40, fy - 10, 80, 18, 8); ctx.fill();
+        ctx.fillStyle = PC[i]; ctx.beginPath(); ctx.ellipse(px, fy - 22 + press * 10, 34, 14 - press * 8, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = "#555"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(px, fy - 10); ctx.quadraticCurveTo((px + mx) / 2, fy + 20, mx, by + R + 54); ctx.stroke();
+        if (age < 500) { ctx.globalAlpha = 1 - age / 500; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(px + (mx - px) * age / 500, fy - 10 + (by + R + 54 - fy + 10) * age / 500, 10, 0, 7); ctx.fill(); }
+        ctx.restore();
+      });
+      drawHotBalloon(ctx, mx, by, R, last);
     },
   },
   barca: {
     name: "Barca cu vâsle", color: "#1d8fd6", bg: "#d8efff", duo: true,
-    short: "Vâsliți deodată în aceeași parte: amândoi în stânga, apoi amândoi în dreapta. Ajungeți la insulă!",
-    how: "Barca cu vâsle! Duceți mâinile împreună într-o parte, ca și cum vâsliți. Amândoi în aceeași parte, în același timp. Apoi în cealaltă parte.",
-    benefit: "abdomen, trunchi, umeri, sincronizare",
+    short: "Fiecare vâslește cu vâsla lui: mâinile într-o parte, apoi în cealaltă. Barca merge spre insulă!",
+    how: "Barca cu vâsle! Fiecare are vâsla lui. Du mâinile împreună într-o parte, apoi în cealaltă, ca și cum vâslești. Fiecare vâslă ne duce mai aproape de insulă!",
+    benefit: "abdomen, trunchi, umeri",
     fig: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [40, 44], lh: [26, 58], re: [56, 46], rh: [30, 62], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
-    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [40, 44], lh: [26, 58], re: [56, 46], rh: [30, 62], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
+    fig2: { h: [50, 22], n: [50, 34], hip: [50, 66], le: [44, 46], lh: [70, 62], re: [60, 44], rh: [74, 58], lk: [45, 88], lf: [44, 110], rk: [55, 88], rf: [56, 110] },
     figExtra: `<path d="M4 100h92l-10 14H14z" fill="#a0703c"/><path d="M0 116h100" stroke="#5ec8ff" stroke-width="5"/>`,
-    target: c => c.reps,
+    target: c => c.reps * 2,
     update(bs, st, c) {
-      const [A, B] = bs;
       if (!allVis(bs, ["lw", "rw"])) { c.hint("Să vă văd bine mâinile la amândoi."); return; }
-      const th = c.easy ? .35 : .45, side = b => { const off = (mid(b.lw, b.rw).x - b.hp.x) / b.sw; return off > th ? 1 : off < -th ? -1 : 0; };
-      const a = side(A), b = side(B); st.a = a; st.b = b;
-      if (a && a !== st.last) st.pa = { s: a, t: c.now };
-      if (b && b !== st.last) st.pb = { s: b, t: c.now };
-      const fresh = q => q && q.s !== st.last && c.now - q.t < (c.easy ? 1500 : 1000);
-      st.ok = [fresh(st.pa), fresh(st.pb)];
-      if (fresh(st.pa) && fresh(st.pb) && st.pa.s === st.pb.s) { st.last = st.pa.s; st.stroke = c.now; c.sfx("whoosh"); c.rep(mid(A.sh, B.sh)); return; }
-      c.hint(a && b && a !== b ? "Vâsliți în ACEEAȘI parte!" : st.ok[0] && !st.ok[1] ? "Jucătorul 2, vâslește și tu!" : st.ok[1] && !st.ok[0] ? "Jucătorul 1, vâslește și tu!" : st.last ? "Acum vâsliți amândoi în cealaltă parte!" : "Mâinile împreună într-o parte, amândoi deodată!");
+      st.p = st.p || [{}, {}];
+      const th = c.easy ? .35 : .5;
+      bs.forEach((b, i) => {
+        const q = st.p[i], off = (mid(b.lw, b.rw).x - b.hp.x) / b.sw, s = off > th ? 1 : off < -th ? -1 : 0;
+        q.side = s; q.wait = duoWaiting(st, c, i);
+        if (s && s !== q.last && !q.wait) { q.last = s; q.stroke = c.now; c.sfx("whoosh"); duoGive(st, c, i, b.hp); }
+      });
+      duoHint(st, c, "Vâslește: mâinile într-o parte, apoi în cealaltă!");
     },
     draw(ctx, bs, st, c) {
-      const [A, B] = bs, fy = floorY(c, bs), xa = c.toScreen(A.hp).x, xb = c.toScreen(B.hp).x;
-      const x0 = Math.min(xa, xb) - 90, x1 = Math.max(xa, xb) + 90, wy = Math.min(fy, c.H - 60);
-      st.pos = (st.pos || 0) + (c.count / c.target - (st.pos || 0)) * .04;
+      const fy = floorY(c, bs), xs = bs.map(b => scrX(c, b));
+      const x0 = Math.min(...xs) - 90, x1 = Math.max(...xs) + 90, wy = Math.min(fy, c.H - 60);
+      const n = (st.pc || [0, 0])[0] + (st.pc || [0, 0])[1];
+      st.pos = (st.pos || 0) + (n / c.target - (st.pos || 0)) * .04;
       const ix = c.W + 160 - st.pos * (c.W + 160 - x1 - 140);
       ctx.save(); ctx.fillStyle = "#f5d08a"; ctx.beginPath(); ctx.ellipse(ix, wy + 10, 150, 40, 0, Math.PI, 0); ctx.fill();
       ctx.strokeStyle = "#8a5d34"; ctx.lineWidth = 9; ctx.beginPath(); ctx.moveTo(ix, wy - 20); ctx.quadraticCurveTo(ix + 10, wy - 90, ix - 10, wy - 140); ctx.stroke();
@@ -2134,12 +2152,13 @@ const EX = {
       ctx.save(); const g = ctx.createLinearGradient(0, wy - 20, 0, wy + 30); g.addColorStop(0, "#c68a4a"); g.addColorStop(1, "#7a5230");
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0 - 20, wy - 14 + bob); ctx.lineTo(x1 + 20, wy - 14 + bob); ctx.quadraticCurveTo(x1, wy + 30 + bob, x1 - 60, wy + 30 + bob); ctx.lineTo(x0 + 60, wy + 30 + bob); ctx.quadraticCurveTo(x0, wy + 30 + bob, x0 - 20, wy - 14 + bob); ctx.fill();
       ctx.strokeStyle = "#5a3a1a"; ctx.lineWidth = 3; ctx.stroke(); ctx.restore();
-      for (const [b, s, col] of [[A, st.a, PC[0]], [B, st.b, PC[1]]]) {
-        const h = c.toScreen(mid(b.lw, b.rw)), dx = s ? (c.toScreen({ x: b.hp.x + s * b.sw, y: 0 }).x - c.toScreen(b.hp).x) : 0, tip = { x: h.x + dx * .8, y: wy + 30 };
+      bs.forEach((b, i) => {
+        const q = (st.p || [])[i] || {}, s = q.side || 0, h = c.toScreen(mid(b.lw, b.rw)), dx = s ? (c.toScreen({ x: b.hp.x + s * b.sw, y: 0 }).x - c.toScreen(b.hp).x) : 0, tip = { x: h.x + dx * .8, y: wy + 30 };
         ctx.save(); ctx.strokeStyle = "#8a5d34"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(h.x, h.y); ctx.lineTo(tip.x, tip.y); ctx.stroke();
-        ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(tip.x, tip.y, 9, 20, Math.atan2(tip.y - h.y, tip.x - h.x) - Math.PI / 2, 0, 7); ctx.fill(); ctx.restore();
-      }
-      if (st.stroke && c.now - st.stroke < 500) { const t = (c.now - st.stroke) / 500; ctx.save(); ctx.globalAlpha = 1 - t; ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse((x0 + x1) / 2, wy + 24, 60 + 120 * t, 8 + 10 * t, 0, 0, 7); ctx.stroke(); ctx.restore(); }
+        ctx.fillStyle = PC[i]; ctx.beginPath(); ctx.ellipse(tip.x, tip.y, 9, 20, Math.atan2(tip.y - h.y, tip.x - h.x) - Math.PI / 2, 0, 7); ctx.fill();
+        if (c.now - (q.stroke || -1e9) < 500) { const t = (c.now - q.stroke) / 500; ctx.globalAlpha = 1 - t; ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(tip.x, wy + 30, 20 + 50 * t, 5 + 6 * t, 0, 0, 7); ctx.stroke(); }
+        ctx.restore();
+      });
     },
   },
 
@@ -2288,7 +2307,7 @@ const SERIES = {
   zilnic: { name: "Mișcare zilnică", desc: "Jocuri de mișcare pentru tot corpul și exerciții de la ora de sport: spargi baloane, lovești ținte, sari coarda, șutezi mingea, bați toba, sari peste pârâu și te ferești de bulgări.", ids: ["stele", "box", "broscuta", "coarda", "copacul", "fotbal", "gradinar", "toba", "moara", "parau", "eschiva", "steluta"], btn: "" },
   forta: { name: "Mușchi puternici", desc: "Șase jocuri pentru mușchii pe care celelalte îi lucrează mai puțin: gambe, abdomen, umeri, spate, fesieri și coapse.", ids: ["girafa", "palma", "halter", "avion", "gong", "patinator"], btn: "grape" },
   dans: { name: "Dans", desc: "Șase jocuri de dans pe muzică: bați din palme, dansezi ca un robot, disco, pași laterali, statuile muzicale și oglinda.", ids: ["palme", "robot", "disco", "pas", "statuie", "oglinda"], btn: "pink" },
-  doi: { name: "Jocuri în doi", desc: "Pentru doi copii (sau copil și părinte), unul lângă altul. Jocurile merg doar dacă lucrați împreună: construiți un pod, un turn, tăiați un buștean, vă legănați, umflați un balon și vâsliți spre insulă.", ids: ["podprieteni", "turnul", "fierastrau", "balansoar", "balon", "barca"], btn: "teal" },
+  doi: { name: "Jocuri în doi", desc: "Pentru doi copii (sau copil și părinte), unul lângă altul. Fiecare jucător face mișcarea lui, cu obiectele lui, fără să vă atingeți. Împreună construiți un turn și un pod, aprindeți un foc, plantați o grădină, umflați un balon și vâsliți spre insulă. Niciunul nu poate lua un avans prea mare, așa că terminați împreună.", ids: ["turnul", "podprieteni", "fierastrau", "balansoar", "balon", "barca"], btn: "teal" },
   sport: { name: "Campionii sportului", desc: "Șase jocuri inspirate din sporturi: baschet, înot, schi, tenis, karate și volei.", ids: ["baschet", "inot", "schi", "tenis", "karate", "volei"], btn: "coral" },
   spate: { name: "Spate drept", desc: "Exerciții de postură și de întărire a spatelui, gândite pentru copiii cu scolioză toraco-lombară. Bobo arată pe o nivelă cât de drepți sunt umerii și bazinul.", warn: "Doar cu acordul kinetoterapeutului.", ids: ["statuia", "racheta", "fluturele", "pasarea", "podul", "corectia"], btn: "blue" },
 };
@@ -2795,7 +2814,7 @@ function loop(now) {
   ctx.fillStyle = "#7cc4ff"; ctx.fillRect(0, 0, W, H);
   if (video.readyState >= 2) { ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, ox, oy, VW * scale, VH * scale); ctx.restore(); }
   if (isDuo()) {
-    if (phase === "go" && ex && bodies.length === 2) { ex.draw(ctx, bodies, st, ctl); if (st.ok) drawDuoStatus(ctx, ctl, st.ok); }
+    if (phase === "go" && ex && bodies.length === 2) { ex.draw(ctx, bodies, st, ctl); drawDuoStatus(ctx, ctl, st); }
     duoSm.forEach((q, i) => { if (q) drawSkel(q, makeBody(q), PC[i], i); });
   } else if (body && smooth) {
     drawSkel(smooth, body, ex && phase === "go" ? ex.color : "#ff8a3d", -1);

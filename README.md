@@ -27,7 +27,7 @@ A patra serie, **Campionii sportului**, are jocuri inspirate din sporturi: Basch
 
 A cincea serie, **Dans**, se face pe muzică generată direct în browser: Bate palma, Robotul, Disco, Pasul lateral, Statuile muzicale și Oglinda. Când o mișcare cade pe ritm, Bobo strigă „În ritm!”. La Statuile muzicale, după ce se oprește muzica, copilul are 1 secundă (1,3 secunde pe nivelul ușor) să înghețe înainte să înceapă cronometrul.
 
-A șasea serie, **Jocuri în doi**, e pentru doi copii sau copil și părinte, unul lângă altul. Camera urmărește doi jucători deodată (1 albastru, 2 portocaliu), iar fiecare joc merge doar dacă lucrează amândoi: Podul prieteniei (bat palma și construiesc un pod), Turnul în doi (prind împreună cărămida), Fierăstrăul (unul trage, celălalt împinge), Balansoarul (genuflexiuni pe rând), Balonul cu aer cald (genuflexiuni deodată) și Barca cu vâsle (vâslesc în aceeași parte).
+A șasea serie, **Jocuri în doi**, e pentru doi copii sau copil și părinte, unul lângă altul. Camera urmărește doi jucători deodată (1 albastru, 2 portocaliu). Jucătorii nu se ating: fiecare face mișcarea lui, cu obiectele lui, iar ce fac amândoi se adună într-o construcție comună. Jocurile sunt Turnul în doi (atingi cărămida de lângă tine), Podul prieteniei (brațele în T pun scânduri de pe fiecare mal), Focul de tabără (tai lemne cu mâinile sus–jos), Grădina noastră (genuflexiuni care plantează flori), Balonul cu aer cald (genunchii sus pompează) și Barca cu vâsle (vâslești dintr-o parte în alta). Un jucător nu poate lua mai mult de 2 mișcări avans (3 pe nivelul ușor), așa că terminați împreună.
 
 Din bara de jos, sau din panoul pentru părinți, se pot ascunde liniile de pe corp și punctele de pe mâini și picioare.
 
