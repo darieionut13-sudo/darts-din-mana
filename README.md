@@ -57,6 +57,8 @@ Joc de socotit pentru copii (4–10 ani), pe același principiu: camera urmăre�
 - **Scăderi:** Merele mâncate (iei din grămadă și spui câte au rămas), Broscuța dă înapoi (numeri înapoi sărind), Bulgări de zăpadă (lovești răspunsul).
 - **Înmulțiri:** Coșurile cu mere (înmulțirea ca adunare repetată), Toba tablei (numeri din n în n, apoi alegi singur), Ninja înmulțirii (viteză; minutul cronometrat apare după ce copilul știe cel puțin 8 înmulțiri din nivelul lui).
 
+- **Magie (toate vârstele):** Micul magician, un joc cu 10 magii. Bobo dă o ghicitoare, copilul face semnul din degete cu una sau ambele mâini (două degete, pumn, palmă deschisă, un deget, inel, deget mare sus, coarne de melc, aripi, acoperiș, inimă), iar ceva apare, dispare, își schimbă culoarea sau se transformă, cu praf magic și stele. După 9 secunde apare poza semnului, iar recunoașterea devine treptat mai îngăduitoare. Folosește MediaPipe Hand Landmarker.
+
 Calculele greșite și cele lente revin mai des. La greșeală, Bobo arată rezultatul cu obiecte și cu un pas de calcul, apoi copilul încearcă din nou. Nivelul crește singur când 80% din calcule sunt știute sau poate fi ales la Pentru părinți, unde se văd și progresul, calculele la care se încurcă și timpul de răspuns. Pot fi mai mulți copii, fiecare cu progresul lui. Totul rămâne pe dispozitiv.
 
-`calcule.js` conține logica de învățare (fără interfață), `joc.js` jocurile și camera. `?demo` în adresă pornește jocul fără cameră, pentru teste automate (corpul vine din `window.__lm`).
+`calcule.js` conține logica de învățare (fără interfață), `magie.js` semnele, desenele și indiciile magiilor, `joc.js` jocurile și camera. `?demo` în adresă pornește jocul fără cameră, pentru teste automate (corpul vine din `window.__lm`).

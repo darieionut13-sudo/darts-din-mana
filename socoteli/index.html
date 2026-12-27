@@ -42,6 +42,13 @@ p{margin:0}
 .tabs button small{display:block;font-size:16px;font-weight:600;color:var(--muted)}
 .tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
 .tabs button[aria-pressed=true] small{color:#d5def0}
+.big.grape{background:#7445e6;box-shadow:0 5px 0 #4c2aa3}
+.magic{display:grid;grid-template-columns:minmax(0,1.1fr) 1fr;gap:24px;align-items:center;background:#2d2359;color:#fff;border-radius:28px;padding:22px 26px}
+.magic svg{width:100%;border-radius:18px}.magic p{color:#ddd3ff;font-size:19px;margin:4px 0 16px}.magic h2{font-size:36px}
+.book{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:10px}
+.spell{background:#e6dcff;border-radius:20px;padding:12px;text-align:center;line-height:1.15;color:#4b4170;display:grid;grid-template-rows:96px auto;gap:8px;place-items:center}
+.spell.got{background:#fff;color:var(--ink)}.spell svg{width:100%;height:96px}.spell i{font:800 58px/96px "Baloo 2",sans-serif;color:#7445e6}
+#q.text{padding:10px 26px 12px}#q.text #qText{font-size:clamp(26px,5vh,42px);white-space:normal}#q.text #hint{font-size:clamp(18px,3vh,25px);color:var(--ink);max-width:760px}
 .series{margin-bottom:26px}
 .series-head{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-end;justify-content:space-between;margin-bottom:12px}
 .series-head p{color:var(--muted);max-width:640px}
@@ -112,7 +119,7 @@ table{border-collapse:collapse;font-size:16px}
 .maps{display:flex;flex-wrap:wrap;gap:20px 40px}
 .maps h3{margin:8px 0 4px}
 .note{background:#fff3d6;border-radius:18px;padding:14px 18px;font-size:17px;color:#5a4410;margin-bottom:16px}
-@media(max-width:760px){.hero{grid-template-columns:1fr;text-align:center}.hero .bobo{margin:0 auto;width:110px;height:110px}.stats,.kids{justify-content:center}
+@media(max-width:760px){.magic{grid-template-columns:1fr}.tabs{gap:8px}.tabs button{font-size:17px;padding:10px 6px}.tabs button small{font-size:14px}#q.text{padding:8px 14px 10px}#q.text #qText{font-size:23px}#q.text #hint{font-size:17px}.hero{grid-template-columns:1fr;text-align:center}.hero .bobo{margin:0 auto;width:110px;height:110px}.stats,.kids{justify-content:center}
  #q{left:12px;transform:none;max-width:calc(100% - 116px);padding:6px 16px 8px}#qText{font-size:clamp(24px,8vw,40px)}#hint{font-size:16px}
  .counter{width:84px;height:84px}.counter b{font-size:28px}.counter::before{inset:8px}.counter span{font-size:13px}#coach svg{width:66px;height:66px}#say{font-size:16px;margin-bottom:46px;max-width:150px}}
 @media(prefers-reduced-motion:reduce){.counter.bump,#coach.jump svg{animation:none}}
@@ -175,7 +182,7 @@ table{border-collapse:collapse;font-size:16px}
     <div class="panel">
       <h2>Afișare și sunet</h2>
       <div class="row"><span>Bobo vorbește:</span><span class="seg" id="segVoice"></span></div>
-      <div class="row"><span>Linii pe corp:</span><span class="seg" id="segLines"></span></div>
+      <div class="row"><span>Linii pe corp și pe degete:</span><span class="seg" id="segLines"></span></div>
     </div>
     <div class="panel sub">Camera rulează doar în browser: imaginile nu se salvează și nu pleacă nicăieri. Numele și progresul rămân doar pe acest dispozitiv.</div>
   </div>
@@ -190,6 +197,6 @@ table{border-collapse:collapse;font-size:16px}
   <div class="bottom"><div id="dots"></div><button id="stop">Stop</button></div>
 </div>
 <video id="video" playsinline muted hidden></video>
-<script type="module" src="joc.js?v=4"></script>
+<script type="module" src="joc.js?v=5"></script>
 </body>
 </html>

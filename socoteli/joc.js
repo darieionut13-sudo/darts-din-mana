@@ -1,6 +1,8 @@
-import * as M from "./calcule.js?v=4";
+import * as M from "./calcule.js?v=5";
+import * as G from "./magie.js?v=5";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 const DEMO = new URLSearchParams(location.search).has("demo");      // pentru teste: corpul vine din window.__lm, fără cameră
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -11,7 +13,7 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v, b.v) });
 
 // ---------- Memorie locală ----------
-const newKid = name => ({ name, stats: {}, addLevel: "auto", tables: [], stars: 0, log: [], best: {}, mic: {}, micLevel: "auto", subLevel: "auto", group: "mici" });
+const newKid = name => ({ name, stats: {}, addLevel: "auto", tables: [], stars: 0, log: [], best: {}, mic: {}, micLevel: "auto", subLevel: "auto", group: "mici", magii: [] });
 let db = { kids: [newKid("Copilul 1")], cur: 0, voice: true, lines: true, hold: 1, holdV: 2, opts: 3, len: 1 };
 try { const v = JSON.parse(localStorage.getItem("bobo-socoteli")); if (v && v.kids?.length) db = { ...db, ...v, kids: v.kids.map(k => ({ ...newKid(""), ...k })), hold: v.holdV === 2 ? v.hold : (v.hold || .5) * 2, holdV: 2 }; } catch {}
 db.cur = clamp(db.cur | 0, 0, db.kids.length - 1);
@@ -702,6 +704,90 @@ const GAMES = {
   },
 };
 Object.assign(GAMES, MICI);
+
+// ============ Magie: 10 semne din degete, 10 magii ============
+const uri = x => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(x);
+const PIC = {}; const pic = (k, src) => { const im = PIC[k] = new Image(); im.src = uri(src()); };
+for (const k of Object.keys(G.ART)) pic(k, () => G.ART[k]);
+for (const k of Object.keys(G.SIGNS)) pic("sign_" + k, () => G.signSVG(k));
+function put(k, x, y, size, o = {}) { const im = PIC[k]; if (!im.complete || !im.width) return; ctx.save(); ctx.globalAlpha *= o.a ?? 1; ctx.translate(x, y); ctx.rotate(o.rot || 0); ctx.scale((o.sx ?? 1) * (o.s ?? 1), o.s ?? 1); const q = size / Math.max(im.width, im.height); ctx.drawImage(im, -im.width * q / 2, -im.height * q / 2, im.width * q, im.height * q); ctx.restore(); }
+// praful magic: fire aurii și steluțe; cele cu „home” zboară spre obiect
+let dust = [];
+const GOLD = ["#ffd23c", "#fff3b0", "#ffb52e", "#ff9ad5", "#a9e4ff", "#ffffff"], STAR = new Path2D(SHAPE_D.stea);
+const sprinkle = (x, y, v, o = {}) => { if (dust.length < 700) { const a = rnd(0, 6.283); dust.push({ x, y, vx: Math.cos(a) * rnd(.2, 1) * v, vy: Math.sin(a) * rnd(.2, 1) * v, l: rnd(.5, 1.1), s: rnd(3, 7), c: any(GOLD), star: Math.random() < .35, r: rnd(0, 6), ...o }); } };
+function drawDust(dt) {
+  dust = dust.filter(d => (d.l -= dt) > 0);
+  for (const d of dust) {
+    if (d.home) { const dx = d.home.x - d.x, dy = d.home.y - d.y, q = Math.hypot(dx, dy) || 1; d.vx += (dx / q * 900 - dy / q * 420) * dt; d.vy += (dy / q * 900 + dx / q * 420) * dt; d.vx *= 1 - 1.6 * dt; d.vy *= 1 - 1.6 * dt; if (q < 40) d.l = Math.min(d.l, .12); } else d.vy += (d.g ?? 60) * dt;
+    d.x += d.vx * dt; d.y += d.vy * dt; d.r += 3 * dt; const a = Math.min(1, d.l * 2.5);
+    ctx.save(); ctx.translate(d.x, d.y); ctx.globalAlpha = a * .35; ctx.fillStyle = "#ffcf40"; ctx.beginPath(); ctx.arc(0, 0, d.s * 2, 0, 7); ctx.fill(); ctx.globalAlpha = a; ctx.fillStyle = d.c;
+    if (d.star) { ctx.rotate(d.r); ctx.scale(d.s / 24, d.s / 24); ctx.strokeStyle = "rgba(140,84,0,.7)"; ctx.lineWidth = 7; ctx.stroke(STAR); ctx.fill(STAR); } else { ctx.beginPath(); ctx.arc(0, 0, d.s * .6, 0, 7); ctx.fill(); }
+    ctx.restore();
+  }
+}
+const stageAt = () => { const size = Math.min(H * .36, W * .62, 330); return { x: W / 2, y: H - 76 - size / 2, size }; };
+const pop = t => { t = clamp(t, 0, 1); return 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2; };
+const SHOW_SIGN = 9, HELP = 50;      // secunde: când apare poza semnului, când ajută Bobo
+const TIPS = [4, 8, 12, 16, 20];
+GAMES.magie = {
+  name: "Micul magician", magic: true, color: "#8b5cf6", bg: "#2d2359", target: () => G.SPELLS.length,
+  short: "Ascultă indiciul lui Bobo și fă semnul din degete. Dacă îl ții puțin, se întâmplă magia!",
+  icon: `<image href="${uri(G.ART.joben)}" x="98" y="4" width="112" height="112"/><image href="${uri(G.signSVG("victorie"))}" x="26" y="18" width="70" height="84"/><image href="${uri(G.signSVG("palma"))}" x="210" y="18" width="78" height="84"/>${[[118, 24, .22], [156, 40, .34], [186, 20, .2], [140, 58, .16]].map(([x, y, k]) => `<path transform="translate(${x} ${y}) scale(${k})" d="${SHAPE_D.stea}" fill="#ffd23c"/>`).join("")}`,
+  update(hands, st) {
+    if (!st.queue) { const [one, two] = [false, true].map(t => M.shuffle(G.SPELLS.filter(s => G.needsTwo(s.sign) === t))); st.queue = [...one.splice(0, 3), ...M.shuffle([...one, ...two])]; }      // întâi trei semne ușoare, cu o mână
+    if (!st.sp) { st.sp = st.queue.shift(); st.t = st.hold = 0; st.step = 0; st.changed = st.cast = 0; setQ(st.sp.name); ctl.hint(st.sp.clue); speak(`${st.sp.want} ${st.sp.clue}`); }
+    const sp = st.sp; st.t += ctl.dt;
+    if (st.step === 0 && st.t > SHOW_SIGN) { st.step = 1; speak(sp.how); }
+    if (st.step === 1 && st.t > 24) { st.step = 2; speak(`Uită-te la poză. ${sp.how}`); }
+    ctl.hint(st.step ? sp.how : sp.clue);
+    const small = hands.length && Math.max(...hands.map(h => dist(h.p[0], h.p[9]))) < .055 * VW;
+    if (st.t > 6 && ctl.now - (st.tip || 0) > 6000) { const t = small ? "Vino mai aproape!" : !hands.length ? "Arată-mi mâinile!" : G.needsTwo(sp.sign) && hands.length < 2 ? "Folosește amândouă mâinile!" : ""; if (t) { ctl.say(t, 2600); st.tip = ctl.now; } }
+    if (st.t < 1.5) return;
+    const help = st.t > HELP && hands.length, ok = G.matches(sp.sign, hands, clamp((st.t - 14) / 20, 0, 1)) || (help ? hands : null);
+    if (ok) { st.hold += ctl.dt; st.at = { x: ok.reduce((a, h) => a + h.p[9].x, 0) / ok.length, y: ok.reduce((a, h) => a + h.p[9].y, 0) / ok.length }; } else st.hold = Math.max(0, st.hold - ctl.dt * 1.5);
+    if (st.hold < db.hold) return;
+    st.cast = ctl.now; st.hold = 0; ctl.hint("Abracadabra!"); speak(help ? "Te ajut eu! Abracadabra!" : "Abracadabra!"); [523, 587, 659, 784, 880, 1046, 1174, 1318, 1568].forEach((f, i) => setTimeout(() => tone([f], .22, "sine", 1, .13), i * 110));
+    const alone = !st.step; micAnswer(!help);
+    if (!help && !kid().magii.includes(sp.id)) { kid().magii.push(sp.id); save(); }
+    st.wait(1500, () => {
+      st.changed = ctl.now; setQ(sp.done); const o = stageAt();
+      for (let i = 0; i < 130; i++) sprinkle(o.x, o.y, 620, { l: rnd(.8, 1.9), s: rnd(4, 12), star: i % 2 > 0, g: 160 });
+      if (alone) session.stars++; ctl.rep(st.at, sp.done); if (alone) ctl.say("Ai ghicit fără poză! +1\u00a0★", 3000);
+      st.wait(4200, () => { st.sp = null; });
+    });
+  },
+  draw(hands, st) {
+    const sp = st.sp; if (!sp) return; const o = stageAt(), now = ctl.now, c = st.changed ? (now - st.changed) / 1000 : 0, k = clamp(c / .8, 0, 1), z = o.size;
+    if (sp.id === "noapte" && c) { ctx.save(); ctx.globalAlpha = .72 * k; ctx.fillStyle = "#111a4a"; ctx.fillRect(0, 0, W, H); ctx.fillStyle = "#fff"; for (let i = 0; i < 60; i++) { ctx.globalAlpha = k * (.5 + .5 * Math.sin(now / 300 + i * 1.7)); ctx.beginPath(); ctx.arc((i * 137.5) % W, (i * 89.3) % (H * .8), 1.5 + i % 3, 0, 7); ctx.fill(); } ctx.restore(); }
+    // cercul de pe scenă
+    ctx.save(); ctx.translate(o.x, o.y); const g = ctx.createRadialGradient(0, 0, z * .2, 0, 0, z * .68); g.addColorStop(0, "rgba(255,255,255,.96)"); g.addColorStop(.75, "rgba(236,226,255,.92)"); g.addColorStop(1, "rgba(180,150,255,0)"); ctx.globalAlpha = sp.id === "noapte" ? 1 - k : 1; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, z * .68, 0, 7); ctx.fill(); ctx.restore();
+    const idle = st.cast ? 0 : Math.sin(now / 500) * z * .012, shake = st.cast && !c ? Math.sin(now / 22) * z * .02 : 0, x = o.x + shake, y = o.y + idle;
+    if (sp.id === "iepure") {
+      if (c) { ctx.save(); ctx.beginPath(); ctx.rect(x - z, y - z * 2, z * 2, z * 2 + z * .1); ctx.clip(); put("iepure", x, y + z * (.34 - .46 * pop(c / .9)) + Math.sin(now / 180) * z * .012, z); ctx.restore(); }
+      put("joben", x, y, z);
+      if (c) { ctx.save(); ctx.beginPath(); ctx.ellipse(x, y + z * .085, z * .24, z * .04, 0, 0, 7); ctx.rect(x - z, y - z * 2, z * 2, z * 2 + z * .085); ctx.clip(); put("iepure", x, y + z * (.34 - .46 * pop(c / .9)) + Math.sin(now / 180) * z * .012, z); ctx.restore(); }
+    } else if (sp.id === "racheta") { const up = c * c * H * .55; put("racheta", x, y - up, z, { a: clamp(2.2 - c, 0, 1), s: clamp(1 - c * .22, .3, 1) }); if (c && c < 1.8) for (let i = 0; i < 4; i++) sprinkle(x + rnd(-20, 20), y - up + z * .45, 90, { g: 200 }); }
+    else if (sp.id === "moneda") { if (c < .8) put("moneda", x, y, z, { sx: Math.cos(c * 22), s: 1 - k, a: 1 - k * .6 }); else if (c) { ctx.save(); ctx.globalAlpha = clamp((c - .8) * 2, 0, 1); num(ctx, "Puf!", x, y, z * .28, "#8b5cf6", "#fff"); ctx.restore(); } }
+    else if (sp.kind === "culoare") { const j = c ? 1 + .14 * Math.sin(Math.min(c / .7, 1) * Math.PI) : 1; put(sp.from, x, y, z, { a: sp.id === "noapte" ? 1 - k : 1, s: j }); if (c) put(sp.to, x, y, z, { a: k, s: j }); }
+    else if (sp.id === "casa") { put("deal", x, y, z); if (c) { ctx.save(); ctx.translate(x, y + z * .4); ctx.scale(pop(c / .7), pop(c / .7)); put("casa", 0, -z * .4, z); ctx.restore(); } }
+    else { if (c < .35) put(sp.from, x, y, z, { s: 1 - c / .35, rot: c * 14 }); if (c > .3) put(sp.to, x, y - (sp.id === "omida" ? Math.sin(now / 350) * z * .06 : 0), z, { s: Math.max(.01, pop((c - .3) / .7)), rot: (1 - clamp((c - .3) / .7, 0, 1)) * -3, sx: sp.id === "omida" ? .8 + .2 * Math.sin(now / 110) : 1 }); }
+    if (c && c < .5) { ctx.save(); ctx.globalAlpha = (1 - c * 2) * .85; ctx.fillStyle = "#fff8d6"; ctx.beginPath(); ctx.arc(o.x, o.y, z * (.3 + c * 1.3), 0, 7); ctx.fill(); ctx.restore(); }
+    if (c && c < 3 && Math.random() < .6) sprinkle(o.x + rnd(-z, z) * .6, o.y + rnd(-z, z) * .5, 40, { g: -60 });
+    // mâinile: vârfurile degetelor strălucesc
+    for (const h of hands) {
+      const S = dist(h.p[0], h.p[9]) * scale, q = h.p.map(toScreen);
+      if (db.lines) { ctx.save(); ctx.strokeStyle = "rgba(255,255,255,.65)"; ctx.lineWidth = Math.max(3, S * .06); ctx.lineCap = "round"; for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 4], ...[5, 9, 13, 17].flatMap(m => [[0, m], [m, m + 1], [m + 1, m + 2], [m + 2, m + 3]])]) { ctx.beginPath(); ctx.moveTo(q[a].x, q[a].y); ctx.lineTo(q[b].x, q[b].y); ctx.stroke(); } ctx.restore(); }
+      for (const t of TIPS) { ctx.fillStyle = "#ffd23c"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[t].x, q[t].y, clamp(S * .08, 4, 11), 0, 7); ctx.fill(); ctx.stroke(); }
+      const p = q[any(TIPS)]; if (Math.random() < (st.hold ? .9 : .3)) sprinkle(p.x, p.y, 60);
+      if (st.cast && !c) for (let i = 0; i < 4; i++) { const v = q[any(TIPS)]; sprinkle(v.x, v.y, 220, { home: o, l: rnd(1, 1.7), s: rnd(3, 9) }); }
+    }
+    if (st.cast && !c && !hands.length && st.at) { const v = toScreen(st.at); for (let i = 0; i < 6; i++) sprinkle(v.x, v.y, 260, { home: o, l: 1.5 }); }
+    if (st.hold > 0 && st.at) { const v = toScreen(st.at); ring(ctx, v.x, v.y, Math.max(46, H * .1), st.hold / db.hold); }
+    // poza semnului, după ce a trecut timpul de ghicit
+    if (st.step && !st.cast) { const big = W > 900, s = big ? 190 : 118, a = pop((st.t - SHOW_SIGN) * 2), sx = big ? 126 : 76, sy = big ? H * .42 : $("q").getBoundingClientRect().bottom + 76; ctx.save(); ctx.translate(sx, sy); ctx.scale(Math.max(a, .01), Math.max(a, .01)); ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.strokeStyle = "#8b5cf6"; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(-s * .58, -s * .58, s * 1.16, s * 1.16, 24); ctx.fill(); ctx.stroke(); put("sign_" + sp.sign, 0, 0, s * .98); ctx.restore(); }
+  },
+};
+const magic = () => !!GAMES[plan[0]]?.magic;
 // Cronometrul apare abia când copilul știe destule înmulțiri
 const ninjaReady = () => M.pool("x", kid()).filter(f => M.known(kid().stats[M.keyOf("x", f.a, f.b)])).length >= 8;
 const GROUPS = {
@@ -711,6 +797,7 @@ const GROUPS = {
     { name: "Scăderi", btn: "", desc: "Întâi iei din grămadă, apoi numeri înapoi, apoi răspunzi repede.", ids: ["mancate", "inapoi", "bulgari"] },
     { name: "Înmulțiri", btn: "coral", desc: "Întâi vezi ce înseamnă, apoi înveți tabla pe ritm, apoi răspunzi repede.", ids: ["cosuri", "toba", "ninja"] },
   ] },
+  magie: { tab: "Magie", age: "toate vârstele", series: [] },
 };
 const icon = id => `<svg viewBox="0 0 306 120" style="background:${GAMES[id].bg}" aria-hidden="true"><style>.n text{fill:#fff;stroke:#1d2a44;stroke-width:6;paint-order:stroke;font-family:"Baloo 2",sans-serif;font-weight:800;text-anchor:middle}</style>${GAMES[id].icon}</svg>`;
 
@@ -726,10 +813,12 @@ function renderHome() {
   $("kids").innerHTML = db.kids.length > 1 ? db.kids.map((k, i) => `<button data-kid="${i}" aria-pressed="${i === db.cur}">${esc(k.name)}</button>`).join("") : "";
   const s = Object.values(kid().stats);
   $("stStars").textContent = kid().stars; $("stKnown").textContent = s.filter(M.known).length; $("stFast").textContent = s.filter(M.fast).length; $("stStreak").textContent = streak();
-  const G = GROUPS[kid().group] || GROUPS.mici;
-  $("tabs").innerHTML = Object.entries(GROUPS).map(([g, x]) => `<button data-group="${g}" aria-pressed="${x === G}">${x.tab}<small>${x.age}</small></button>`).join("");
-  $("seriesList").innerHTML = G.series.map(s => `<section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}</p></div><button class="big ${s.btn}" data-play="${s.some ? M.shuffle(s.ids).slice(0, s.some) : s.ids}">${s.some ? "Bobo alege 3 jocuri" : `Joacă toate ${s.ids.length}`}</button></div>
+  const G2 = GROUPS[kid().group] || GROUPS.mici;
+  $("tabs").innerHTML = Object.entries(GROUPS).map(([g, x]) => `<button data-group="${g}" aria-pressed="${x === G2}">${x.tab}<small>${x.age}</small></button>`).join("");
+  $("seriesList").innerHTML = G2.series.map(s => `<section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}</p></div><button class="big ${s.btn}" data-play="${s.some ? M.shuffle(s.ids).slice(0, s.some) : s.ids}">${s.some ? "Bobo alege 3 jocuri" : `Joacă toate ${s.ids.length}`}</button></div>
     <div class="cards">${s.ids.map(id => `<div class="card">${icon(id)}<h3>${GAMES[id].name}</h3><p>${GAMES[id].short}</p><button data-play="${id}">Joacă</button></div>`).join("")}</div></section>`).join("");
+  if (G2 === GROUPS.magie) $("seriesList").innerHTML = `<section class="series"><div class="magic">${icon("magie")}<div><h2>${GAMES.magie.name}</h2><p>Bobo îți dă un indiciu, tu faci semnul din degete, iar magia se întâmplă: ceva apare, dispare, își schimbă culoarea sau se transformă. Sunt 10 magii.</p><button class="big grape" data-play="magie">Începe magiile</button></div></div>
+    <h2 style="margin-top:22px">Cartea ta de magii: ${kid().magii.length} din ${G.SPELLS.length}</h2><div class="book">${G.SPELLS.map(p => kid().magii.includes(p.id) ? `<div class="spell got">${G.signSVG(p.sign).replace("<svg ", `<svg aria-hidden="true" `)}<b>${p.name}</b></div>` : `<div class="spell"><i>?</i><b>${p.name}</b></div>`).join("")}</div></section>`;
 }
 $("home").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
@@ -789,7 +878,7 @@ $("kidDel").onclick = () => { if (confirm(`Ștergi progresul pentru ${kid().name
 
 // ---------- Camera ----------
 const video = $("video");
-let landmarker = null, camPaused = false;
+let landmarker = null, handmarker = null, camPaused = false;
 const CAM = { video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 720 } } };
 function camMsg(e) {
   const n = e && e.name;
@@ -809,17 +898,18 @@ document.addEventListener("visibilitychange", async () => {
   else { if (camPaused) { camPaused = false; try { video.srcObject = await openCam(); await video.play(); } catch (e) { console.warn(e); } } if (phase === "go" && game?.beat) beat.start(); }
 });
 addEventListener("pagehide", stopCam);
-async function startCamera(btn) {
+async function startCamera(btn, useHands) {
   if (DEMO) return true;
   if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { $("err").textContent = "Camera merge doar dacă pagina e deschisă de pe o adresă https:// (nu ca fișier)."; return false; }
   const old = btn.textContent; btn.disabled = true; btn.textContent = "Pornesc camera…"; $("err").textContent = "";
   try {
     if (!video.srcObject) { video.srcObject = await openCam(); await video.play(); }
-    if (!landmarker) {
+    if (useHands ? !handmarker : !landmarker) {
       btn.textContent = "Îl trezesc pe Bobo…";
-      const { FilesetResolver, PoseLandmarker } = await import(MP + "/vision_bundle.mjs"), fs = await FilesetResolver.forVisionTasks(MP + "/wasm");
-      const o = d => ({ baseOptions: { modelAssetPath: POSE_MODEL, delegate: d }, runningMode: "VIDEO", numPoses: 1 });
-      landmarker = await PoseLandmarker.createFromOptions(fs, o("GPU")).catch(() => PoseLandmarker.createFromOptions(fs, o("CPU")));
+      const { FilesetResolver, PoseLandmarker, HandLandmarker } = await import(MP + "/vision_bundle.mjs"), fs = await FilesetResolver.forVisionTasks(MP + "/wasm");
+      const o = d => ({ baseOptions: { modelAssetPath: useHands ? HAND_MODEL : POSE_MODEL, delegate: d }, runningMode: "VIDEO", ...(useHands ? { numHands: 2, minHandDetectionConfidence: .4, minHandPresenceConfidence: .4, minTrackingConfidence: .4 } : { numPoses: 1 }) });
+      if (useHands) handmarker = await HandLandmarker.createFromOptions(fs, o("GPU")).catch(() => HandLandmarker.createFromOptions(fs, o("CPU")));
+      else landmarker = await PoseLandmarker.createFromOptions(fs, o("GPU")).catch(() => PoseLandmarker.createFromOptions(fs, o("CPU")));
     }
     $("err").textContent = ""; return true;
   } catch (e) { stopCam(); $("err").textContent = camMsg(e); $("err").scrollIntoView({ block: "center" }); return false; }
@@ -835,10 +925,11 @@ const toScreen = p => ({ x: W - (ox + p.x * scale), y: oy + p.y * scale });
 
 // ---------- Desfășurarea rundei ----------
 let plan = [], idx = 0, phase = "idle", phaseAt = 0, game = null, st = {}, count = 0, target = 0, session = null, round = null;
+let magicHands = [];
 let body = null, smooth = null, prevHands = null, lastPose = 0, okSince = 0, seenAt = 0;
 async function start(ids, btn) {
-  if (!(await startCamera(btn))) return;
-  plan = ids; idx = 0; body = smooth = prevHands = null; bits = [];
+  if (!(await startCamera(btn, !!GAMES[ids[0]].magic))) return;
+  plan = ids; idx = 0; body = smooth = prevHands = null; magicHands = []; bits = []; dust = []; $("q").classList.toggle("text", !!GAMES[ids[0]].magic);
   session = { stars: 0, asked: 0, retry: [], recent: [], learned: new Set(), ms: [] };
   show("stage"); $("coachSvg").innerHTML = boboSVG(); hud(false); setPhase("check");
 }
@@ -861,7 +952,8 @@ const ctl = {
 function setPhase(p) {
   phase = p; phaseAt = performance.now(); beat.stop();
   $("dots").innerHTML = plan.map((_, i) => `<i class="${i < idx ? "done" : i === idx ? "now" : ""}"></i>`).join("");
-  if (p === "check") { okSince = 0; hud(false); msg(`<h2>Stai să te văd!</h2><p>Fă câțiva pași înapoi, până te vezi de la cap la șolduri și ai loc să întinzi brațele.</p><div class="parts" id="parts"></div>`); speak("Salut! Fă câțiva pași înapoi și întinde brațele."); }
+  if (p === "check" && magic()) { okSince = 0; hud(false); msg(`<h2>Arată-mi mâinile!</h2><p>Stai cam la un metru de ecran și ridică amândouă mâinile, cu palmele spre mine.</p><div class="parts" id="parts"></div>`); speak("Salut, micule magician! Ridică amândouă mâinile, să-ți văd degetele."); }
+  else if (p === "check") { okSince = 0; hud(false); msg(`<h2>Stai să te văd!</h2><p>Fă câțiva pași înapoi, până te vezi de la cap la șolduri și ai loc să întinzi brațele.</p><div class="parts" id="parts"></div>`); speak("Salut! Fă câțiva pași înapoi și întinde brațele."); }
   if (p === "intro") {
     game = GAMES[plan[idx]]; st = newState(); count = 0; target = game.target(); round = { n: 0, ok: 0, ms: [] };
     if (plan[idx] === "ninja") game.how = target ? game.short : "Taie cât mai multe mere corecte într-un minut.";
@@ -884,7 +976,7 @@ function finish() {
   if (phase === "go") logRound();
   phase = "idle"; beat.stop(); hud(false); kid().stars += session.stars; save(); $("dots").innerHTML = "";
   const avg = session.ms.length ? session.ms.reduce((a, b) => a + b, 0) / session.ms.length : 0, L = [...session.learned].map(nice), hard = session.retry.map(r => `${r.f.a} ${symbol(r.f)} ${r.f.b}`);
-  msg(`<h2>${session.stars ? "Ai fost grozav!" : "Gata pentru acum!"}</h2><div class="bigstars">${session.stars} ★</div>
+  msg(`<h2>${session.stars ? magic() ? "Ești un magician adevărat!" : "Ai fost grozav!" : "Gata pentru acum!"}</h2><div class="bigstars">${session.stars} ★</div>
     ${avg ? `<div class="pill">Timp mediu pe răspuns: ${sec(avg)}</div>` : ""}${L.length ? `<div class="pill gold">Acum știi și: ${L.slice(0, 6).join(", ")}</div>` : ""}${hard.length ? `<div class="pill">Mai exersăm: ${hard.slice(0, 4).join(", ")}</div>` : ""}
     <p style="margin-top:16px"><button class="big" id="again">Încă o dată</button> <button id="homeBtn">Acasă</button></p>`);
   $("again").onclick = e => start(plan, e.currentTarget); $("homeBtn").onclick = goHome;
@@ -893,6 +985,17 @@ function finish() {
 function goHome() { phase = "idle"; hush(); beat.stop(); msg(""); stopCam(); renderHome(); show("home"); }
 $("stop").onclick = () => phase === "idle" ? goHome() : finish();
 
+// Magia folosește degetele, nu tot corpul
+function handleMagic(res, now) {
+  ctl.dt = clamp((now - (lastPose || now)) / 1000, 0, .2); lastPose = now;
+  magicHands = res.map(h => ({ p: h.p.map(q => ({ x: q.x * VW, y: q.y * VH })), w: h.w }));
+  if (phase === "check") {
+    const n = magicHands.length, far = n && dist(magicHands[0].p[0], magicHands[0].p[9]) < .055 * VW, el = $("parts");
+    const html = `<span class="${n ? "ok" : ""}">O mână</span><span class="${n > 1 ? "ok" : ""}">Două mâini</span>${far ? "<span>Vino mai aproape</span>" : ""}${now - phaseAt > 10000 ? `<p style="width:100%"><button id="anyway">Continuă oricum</button></p>` : ""}`;
+    if (el && el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; const a = $("anyway"); if (a) a.onclick = () => setPhase("intro"); }
+    if (n > 1 && !far) { okSince = okSince || now; if (now - okSince > 900) { tone([784, 1046]); setPhase("intro"); } } else okSince = 0;
+  } else if (phase === "go" && !st.pause) game.update(magicHands, st);
+}
 const PARTS = [["Cap", [0]], ["Umeri", [11, 12]], ["Mâini", [15, 16]], ["Șolduri", [23, 24]]];
 function handlePose(lm, now) {
   ctl.dt = clamp((now - (lastPose || now)) / 1000, 0, .2); lastPose = now;
@@ -928,7 +1031,10 @@ function loop(now) {
   if ($("stage").hidden) return;
   if (!DEMO && video.readyState >= 2) { VW = video.videoWidth || VW; VH = video.videoHeight || VH; }
   scale = Math.min(W / VW, H / VH); ox = (W - VW * scale) / 2; oy = (H - VH * scale) / 2;
-  if (DEMO) handlePose(window.__lm || null, now);
+  if (magic()) {
+    if (DEMO) handleMagic(window.__hands || [], now);
+    else if (handmarker && video.readyState >= 2 && video.currentTime !== lastVT) { lastVT = video.currentTime; const r = handmarker.detectForVideo(video, now); handleMagic((r.landmarks || []).map((p, i) => ({ p, w: r.worldLandmarks?.[i] })), now); }
+  } else if (DEMO) handlePose(window.__lm || null, now);
   else if (landmarker && video.readyState >= 2 && video.currentTime !== lastVT) { lastVT = video.currentTime; const r = landmarker.detectForVideo(video, now); handlePose(r.landmarks?.[0] || null, now); }
   if (phase === "go" && st.pause && now > st.pause) { const f = st.after; st.pause = 0; st.after = null; if (target && count >= target) setPhase("done"); else { ctl.hint(""); f && f(); } }
   const t = now - phaseAt, T0 = 5000;
@@ -936,9 +1042,10 @@ function loop(now) {
   else if (phase === "done" && t > 3200) { idx++; if (idx < plan.length) setPhase("intro"); else { idx = plan.length - 1; finish(); } }
   ctx.fillStyle = "#7cc4ff"; ctx.fillRect(0, 0, W, H);
   if (!DEMO && video.readyState >= 2) { ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, ox, oy, VW * scale, VH * scale); ctx.restore(); }
-  if (body && smooth) { drawSkel(); drawHands(); if (phase === "go") game.draw(body, st); }     // mâinile sub ținte, ca numerele să rămână vizibile
+  if (magic()) { if (phase === "go") game.draw(magicHands, st); else for (const h of magicHands) { const v = toScreen(h.p[any(TIPS)]); sprinkle(v.x, v.y, 60); } drawDust(dt); }
+  else if (body && smooth) { drawSkel(); drawHands(); if (phase === "go") game.draw(body, st); }     // mâinile sub ținte, ca numerele să rămână vizibile
   drawBits(dt);
 }
 renderHome();
 requestAnimationFrame(loop);
-if (DEMO) window.__t = { get st() { return st; }, get phase() { return phase; }, get count() { return count; }, get body() { return body; }, get target() { return target; }, db, skip() { phaseAt -= 9000; }, M, get W() { return [VW, VH]; } };
+if (DEMO) window.__t = { get st() { return st; }, get phase() { return phase; }, get count() { return count; }, get body() { return body; }, get target() { return target; }, db, G, skip() { phaseAt -= 9000; }, M, get W() { return [VW, VH]; } };
