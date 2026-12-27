@@ -1,5 +1,5 @@
 // Personajul 3D: corp cu schelet, haine cu texturi reale, randate cu three.js. Piesele stau în 3d/ (vezi 3d/README.md).
-import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js";
+import * as THREE from "./3d/three.module.min.js";
 import { PROP } from "./moda.js?v=7";
 const DIR = new URL("3d/", import.meta.url).href, V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 let R = null, scene, cam, root, bones = {}, order = [], skel, info, bodyParts = [], sun, rest = {}, palm0;

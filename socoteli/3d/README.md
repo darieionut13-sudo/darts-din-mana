@@ -8,3 +8,5 @@ Personajul este un manechin adult, mereu îmbrăcat. Hainele nu se desenează pe
 ## Surse
 
 Corpul, pielea, ochii, o parte din păr și din haine provin din MakeHuman, publicate sub CC0 1.0: Data Collection AB, Joel Palmius, Jonas Hauquier și, din pachetele comunității, Margaret Toigo, Elvaerwyn, culturalibre, RehmanPolanski, aethelraed, mindfront și wdg. Restul pieselor și texturilor sunt făcute pentru acest joc.
+
+`three.module.min.js` este three.js 0.170.0 (licență MIT, © 2010-2024 three.js authors).
