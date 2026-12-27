@@ -45,6 +45,8 @@ Din bara de jos, sau din panoul pentru părinți, se pot ascunde liniile de pe c
 
 Obiectele din joc (buștean, scândură, tobă, gong, clopoțel, baloane, mingi, măr, țintă, monedă, cristal, bulgăre) sunt modelate și randate în Blender și stau în `miscare/img/`. Dacă o imagine nu se încarcă, jocul folosește desenul simplu de rezervă.
 
+**Aplicație instalabilă.** Mișcare cu Bobo se poate instala ca aplicație (PWA) pe calculator (Chrome, Edge), pe Android și pe iPhone/iPad (Safari → Partajează → Adaugă pe ecranul principal). Butonul „Instalează aplicația” de pe prima pagină pornește instalarea sau arată pașii. După prima deschidere, aplicația merge și fără internet, iar când e internet ia singură versiunea nouă.
+
 ## Socotește cu Bobo (`socoteli/`)
 
 Joc de socotit pentru copii (gândit pentru 6–10 ani), pe același principiu: camera urmărește corpul, iar copilul răspunde cu mâinile și cu sărituri.
