@@ -29,7 +29,7 @@ function material(m, clip) {
   M.customProgramCacheKey = () => "clip"; return M;
 }
 async function read(id) {
-  const r = await fetch(`${DIR}${id}.bin?v=1`); if (!r.ok) throw new Error("3d/" + id); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), at = 4 + n;
+  const r = await fetch(`${DIR}${id}.bin?v=2`); if (!r.ok) throw new Error("3d/" + id); const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), at = 4 + n;
   h.hidden = new Uint16Array(b, at + h.hide[0], h.hide[1]); h.clipU = { lo: { value: -9 }, hi: { value: 9 } };
   h.geo = h.parts.map(p => {
     const g = new THREE.BufferGeometry(), q = new Int16Array(b, at + p.p, p.n * 4), v = new Float32Array(p.n * 3), u = new Uint16Array(b, at + p.uv, p.n * 2), uv = new Float32Array(p.n * 2);
@@ -65,8 +65,8 @@ export const load = () => booting ||= (async () => {
   const pm = new THREE.PMREMGenerator(R); scene.environment = pm.fromScene(env, .03).texture; scene.environmentIntensity = .72;
   sun = new THREE.DirectionalLight("#fff3e2", 2.1); sun.position.set(-1.6, 2.8, 3.4); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -1.3, right: 1.3, top: 1.4, bottom: -1.2, near: .5, far: 9 }); sun.shadow.normalBias = .012; sun.shadow.bias = -.0006; root.add(sun, sun.target);
   const h = await read("body"); order = h.bones; for (const n of order) { const b = bones[n] = new THREE.Bone(), p = h.par[n], j = h.jo[n]; rest[n] = V3(...j); b.position.copy(rest[n]); if (p) { b.position.sub(rest[p]); bones[p].add(b); } else root.add(b); }
-  root.updateMatrixWorld(true); skel = new THREE.Skeleton(order.map(n => bones[n])); palm0 = V3(...h.palm).sub(rest.haL); build(h); h.group.visible = true; bodyParts = h.meshes; items.body = h; h.index0 = h.geo[0].index.array.slice();
-  for (let i = 0; i < 4; i++) texture("mh:skin" + i, false, 1); await ensure(BASE); await Promise.all(pending); info = h;
+  root.updateMatrixWorld(true); skel = new THREE.Skeleton(order.map(n => bones[n])); palm0 = V3(...h.palm).sub(rest.haL); const m = await read("bodym"); for (const [k, x] of [["body", h], ["bodym", m]]) { build(x); items[k] = x; x.index0 = x.geo[0].index.array.slice(); } bodyParts = h.meshes;      // fata și băiatul au același schelet, deci aceleași haine
+  for (let i = 0; i < 8; i++) texture("mh:skin" + i, false, 1); await ensure(BASE); await Promise.all(pending); info = h;
 })().catch(e => { booting = null; throw e; });
 
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), WQ = {}, WP = {};
@@ -93,13 +93,14 @@ let last = "";
 function dress(look, skin) {
   const ids = Object.values(look).filter(Boolean), worn = c => items[look[c]]; if (!look.dress) { if (!worn("top")) ids.push("t0"); if (!worn("bottom")) ids.push("b0"); } else if (!worn("dress")) ids.push(...BASE);
   const on = ids.filter(i => items[i]), key = on.join() + skin; ensure(ids).catch(() => {}); if (key === last) return; last = key;
-  for (const k in items) if (k !== "body") items[k].group.visible = on.includes(k);
+  const me = items[skin > 3 ? "bodym" : "body"]; bodyParts = me.meshes;      // pielea 0–3: fata, 4–7: băiatul
+  for (const k in items) items[k].group.visible = items[k] === me || on.includes(k);
   const hc = worn("hat")?.clip, sc = worn("shoes")?.clip, tk = worn("bottom")?.tuck;
   for (const i of on) { const c = items[i].clipU; c.lo.value = /^[bd]/.test(i) && sc != null ? sc / 10 : i[0] === "t" && tk ? tk / 10 : -9; c.hi.value = i[0] === "r" && hc ? hc / 10 : 9; }
   // pielea acoperită de haine nu se desenează deloc
   const hide = new Uint8Array(20000); for (const i of on) for (const v of items[i].hidden) hide[v] = 1;
-  const a = info.index0, o = info.parts[0].orig, out = new Uint16Array(a.length); let n = 0; for (let i = 0; i < a.length; i += 3) if (!(hide[o[a[i]]] || hide[o[a[i + 1]]] || hide[o[a[i + 2]]])) { out[n++] = a[i]; out[n++] = a[i + 1]; out[n++] = a[i + 2]; }
-  const g = info.geo[0]; g.index.array.set(out); g.index.needsUpdate = true; g.setDrawRange(0, n); bodyParts[0].material.map = texture("mh:skin" + skin, false, 1); bodyParts[0].material.needsUpdate = true;
+  const a = me.index0, o = me.parts[0].orig, out = new Uint16Array(a.length); let n = 0; for (let i = 0; i < a.length; i += 3) if (!(hide[o[a[i]]] || hide[o[a[i + 1]]] || hide[o[a[i + 2]]])) { out[n++] = a[i]; out[n++] = a[i + 1]; out[n++] = a[i + 2]; }
+  const g = me.geo[0]; g.index.array.set(out); g.index.needsUpdate = true; g.setDrawRange(0, n); bodyParts[0].material.map = texture("mh:skin" + skin, false, 1); bodyParts[0].material.needsUpdate = true;
 }
 let size = "", lastT = 0, slow = 0, eco = 0;
 const resize = (w, h, d) => { const s = [w, h, d].join(); if (s !== size) { size = s; R.setPixelRatio(d); R.setSize(w, h, false); } };
