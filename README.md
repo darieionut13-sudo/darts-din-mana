@@ -47,9 +47,9 @@ Obiectele din joc (buștean, scândură, tobă, gong, clopoțel, baloane, mingi,
 
 **Aplicație instalabilă.** Mișcare cu Bobo se poate instala ca aplicație (PWA) pe calculator (Chrome, Edge), pe Android și pe iPhone/iPad (Safari → Partajează → Adaugă pe ecranul principal). Butonul „Instalează aplicația” de pe prima pagină pornește instalarea sau arată pașii. După prima deschidere, aplicația merge și fără internet, iar când e internet ia singură versiunea nouă.
 
-## Socotește cu Bobo (`socoteli/`)
+## Lumea lui Bobo (`socoteli/`)
 
-Joc de socotit pentru copii (4–10 ani), pe același principiu: camera urmărește corpul, iar copilul răspunde cu mâinile și cu sărituri.
+Jocuri cu calcule, magie și modă pentru copii (4–10 ani), pe același principiu: camera urmărește corpul, iar copilul răspunde cu mâinile și cu sărituri.
 
 - **Pentru cei mici (4–5 ani):** Câte sunt?, Unde sunt mai multe?, Dă-i lui Bobo mere (culegi exact câte cere), Sari și numără, Forme și culori, Ce urmează? (șiruri), Mare sau mic?, A cui e umbra?, Numerele în ordine. Bobo spune totul cu voce și repetă întrebarea; după o greșeală numără împreună cu copilul. Numerele cresc singure: 1–3, 1–5, 1–10.
 - **Pentru cei mari (6–10 ani):** Adunări, Scăderi și Înmulțiri.
