@@ -1,4 +1,4 @@
-import * as M from "./calcule.js";
+import * as M from "./calcule.js?v=3";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const DEMO = new URLSearchParams(location.search).has("demo");      // pentru teste: corpul vine din window.__lm, fără cameră
