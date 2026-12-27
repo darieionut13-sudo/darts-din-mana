@@ -12,8 +12,8 @@ const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v
 
 // ---------- Memorie locală ----------
 const newKid = name => ({ name, stats: {}, addLevel: "auto", tables: [], stars: 0, log: [], best: {} });
-let db = { kids: [newKid("Copilul 1")], cur: 0, voice: true, lines: true, hold: .5, opts: 3, len: 1 };
-try { const v = JSON.parse(localStorage.getItem("bobo-socoteli")); if (v && v.kids?.length) db = { ...db, ...v, kids: v.kids.map(k => ({ ...newKid(""), ...k })) }; } catch {}
+let db = { kids: [newKid("Copilul 1")], cur: 0, voice: true, lines: true, hold: 1, holdV: 2, opts: 3, len: 1 };
+try { const v = JSON.parse(localStorage.getItem("bobo-socoteli")); if (v && v.kids?.length) db = { ...db, ...v, kids: v.kids.map(k => ({ ...newKid(""), ...k })), hold: v.holdV === 2 ? v.hold : (v.hold || .5) * 2, holdV: 2 }; } catch {}
 db.cur = clamp(db.cur | 0, 0, db.kids.length - 1);
 const save = () => { try { localStorage.setItem("bobo-socoteli", JSON.stringify(db)); } catch {} };
 const kid = () => db.kids[db.cur];
@@ -184,7 +184,7 @@ function quiz(st, b, mode) {
   if (!hit) return false;
   hit.gone = ctl.now;
   if (hit.v === M.result(q.f)) {
-    if (!q.tried) answer(q.f, true, q.ms);
+    if (!q.tried) answer(q.f, true, Math.max(1, q.ms - (hit.t >= db.hold ? db.hold * 1000 : 0)));     // cât ține mâna nu e timp de gândire
     q.opts.forEach(o => { o.gone = o.gone || ctl.now - 1e4; });
     showQ(q.f, hit.v); SFX.pop(); q.won = true; ctl.rep(hit, `${any(["Da", "Bravo", "Așa e"])}! ${hit.v}`);
     return true;
@@ -248,7 +248,7 @@ const GAMES = {
       if (st.hold < db.hold) return;
       const f = { op: "+", a: x.v, b: y.v };
       if (x.v + y.v === st.sum) {
-        if (!st.tried) answer(f, true, st.ms);
+        if (!st.tried) answer(f, true, Math.max(1, st.ms - db.hold * 1000));
         showQ(f, st.sum); st.items.forEach(o => { o.hide = o !== x && o !== y; o.win = !o.hide; }); st.bursts = [x, y];
         ctl.hint(""); ctl.rep(x, `${x.v} plus ${y.v} fac ${st.sum}!`); const s = toScreen(y); burst(s.x, s.y); st.wait(1700, () => { st.bd = null; });
       } else {
@@ -325,7 +325,7 @@ const GAMES = {
         ctl.hint(st.full ? `Coșul ${st.full + 1}: încă ${st.f.b} mere!` : `Atinge merele, câte ${st.f.b} în fiecare coș.`);
         const o = st.bunch, on = b.hands.some(h => h.v > .35 && dist(h, o) < o.r * 1.1);
         if (!o.armed) { if (!on) o.armed = true; return; }
-        o.t = on ? (o.t || 0) + ctl.dt : 0; if (o.t < Math.min(.25, db.hold)) return;
+        o.t = on ? (o.t || 0) + ctl.dt : 0; if (o.t < Math.min(.5, db.hold)) return;
         st.fly = { x: o.x, y: o.y, t: ctl.now, i: st.full }; st.full++; st.bunch = null; SFX.pop();
         setQ(Array(st.full).fill(st.f.b).join(" + ")); speak(`${st.full} ori ${st.f.b}`); if (st.full === st.f.a) st.wait(1300, () => {});
         return;
@@ -467,7 +467,7 @@ function renderParents() {
   seg($("segMul"), [[0, "Automat"], ...[2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => [n, "Tabla lui " + n])], v => v ? k.tables.includes(v) : !k.tables.length, v => { k.tables = !v ? [] : k.tables.includes(v) ? k.tables.filter(x => x !== v) : [...k.tables, v].sort((a, b) => a - b); });
   $("levelNow").textContent = `Acum: adunări până la ${M.addStage(k)} și tabla lui ${M.mulTables(k).now.join(", ")}. Pe Automat, nivelul crește când 80% din calcule sunt știute.`;
   seg($("segOpts"), [[2, "2"], [3, "3"], [4, "4"]], v => v === db.opts, v => { db.opts = v; });
-  seg($("segHold"), [[.35, "Scurt"], [.5, "Normal"], [.9, "Lung"]], v => v === db.hold, v => { db.hold = v; });
+  seg($("segHold"), [[.7, "Scurt"], [1, "Normal"], [1.8, "Lung"]], v => v === db.hold, v => { db.hold = v; });
   seg($("segLen"), [[0, "Scurte"], [1, "Normale"], [2, "Lungi"]], v => v === db.len, v => { db.len = v; });
   seg($("segVoice"), yn, v => v === db.voice, v => { db.voice = v; }); seg($("segLines"), yn, v => v === db.lines, v => { db.lines = v; });
   const bad = Object.entries(k.stats).filter(([, s]) => s.n > s.ok && !M.known(s)).sort((a, b) => (b[1].n - b[1].ok) - (a[1].n - a[1].ok)).slice(0, 8).map(([x]) => x.replace("x", " × ").replace("+", " + "));
