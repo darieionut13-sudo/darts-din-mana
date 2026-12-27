@@ -1,6 +1,7 @@
 # Personajul și hainele 3D
 
 - `<id>.bin` – câte un fișier pentru fiecare piesă din `moda.js` (plus `body`, `t0` și `b0`, tricoul și pantalonii de bază): lungimea antetului (uint32), antetul JSON, apoi pozițiile, normalele, UV-urile, oasele și indicii. Le citește `moda3d.js`.
+- `oras.bin` – mașinile, autobuzul, rața, copacii, felinarele și celelalte obiecte din orașul supereroilor, modelate în Blender pentru acest joc; clădirile și străzile sunt construite de `oras3d.js`.
 - `t/` – texturile (piele, denim, tricot, imprimeuri etc.), `i/` – pictogramele, fundalurile și copertele, randate cu Blender Cycles.
 
 Personajul este un manechin adult, mereu îmbrăcat. Hainele nu se desenează peste imaginea din cameră.

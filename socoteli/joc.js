@@ -1,6 +1,7 @@
 import * as M from "./calcule.js?v=7";
 import * as G from "./magie.js?v=7";
 import * as D from "./moda.js?v=7";
+import * as E from "./eroi.js?v=9";
 const MP = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
 const POSE_MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 const HAND_MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
@@ -834,7 +835,7 @@ function drawRack(st) {
 }
 const kid2 = st => st.look || kid().look;
 let D3 = null;                                  // motorul 3D se încarcă doar când e nevoie de el
-const load3D = async () => { D3 ||= await import("./moda3d.js?v=7"); await D3.load(); return D3; };
+const load3D = async () => { D3 ||= await import("./moda3d.js?v=9"); await D3.load(); return D3; };
 const me = (c, J, look, o = {}) => D3?.draw(c, J, look, { skin: kid().skin, w: W, h: H, ...o });
 const drawMe = st => me(ctx, st.J || dollJ(body), kid2(st), { blink: ctl.now % 3400 < 130 });
 // portret pentru album: doar personajul, nu imaginea din cameră
@@ -964,6 +965,99 @@ const MODA = {
   },
 };
 Object.assign(GAMES, MODA);
+
+// ============ Superputeri: un oraș 3D în care toate puterile merg oricând ============
+let C3 = null;
+const loadCity = async () => { await load3D(); C3 ||= await import("./oras3d.js?v=9"); await C3.load(D3); C3.world.boom = () => noise(.5, 500, .22, 90); C3.world.onThud = () => noise(.22, 220, .3, 60); return C3; };
+// zgomot filtrat: vânt, unde, bubuituri
+function noise(dur, f0, vol = .2, f1 = f0) {
+  try {
+    audio = audio || new AudioContext(); const n = audio.sampleRate * dur | 0, b = audio.createBuffer(1, n, audio.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 1.5;
+    const s = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(), t = audio.currentTime; s.buffer = b; f.type = "lowpass"; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur); g.gain.value = vol; s.connect(f).connect(g).connect(audio.destination); s.start();
+  } catch {}
+}
+const heroLook = () => { const l = kid().look; return l.dress || l.top || l.bottom ? l : { hair: l.hair || "r1", top: "t1", bottom: "b1", shoes: "s2" }; };
+// eroul se vede din spate: brațul stâng al copilului e brațul stâng al eroului, tot în stânga ecranului
+function heroJ(b) {
+  const J = dollJ(b), T = J.T, cx = (J.ls.x + J.rs.x) / 2, cy = (J.ls.y + J.rs.y) / 2, o = D.standing(0, 0, 1), q = p => ({ x: -(p.x - cx) / T, y: (p.y - cy) / T });
+  for (const [a, z] of [["l", "r"], ["r", "l"]]) for (const k of ["e", "w"]) o[a + k] = q(J[z + k]);
+  o.yaw = -(J.yaw || 0); o.tilt = -(J.tilt || 0); return o;
+}
+const FIGS = {};
+// omulețul care arată gestul: a și b sunt cele două momente
+function figure(c, p, x, y, s, now) {
+  const P = E.POWERS[p], k = .5 - .5 * Math.cos(now / (P.fast ? 170 : 480)), u = s * .27, e = k * k * (3 - 2 * k), hop = P.fx === "jump" ? -Math.max(0, Math.sin(now / 420)) * u * .55 : 0, cy = y - s * .1 + hop; c.save(); c.lineCap = c.lineJoin = "round";
+  const line = (pts, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); pts.forEach(([a, b], i) => c[i ? "lineTo" : "moveTo"](x + a * u, cy + b * u)); c.stroke(); };
+  c.fillStyle = "#e23b34"; c.beginPath(); c.moveTo(x - .36 * u, cy); c.lineTo(x + .36 * u, cy); c.lineTo(x + .62 * u, cy + 1.45 * u); c.lineTo(x - .62 * u, cy + 1.45 * u); c.fill();
+  line([[-.2, .95], [-.26, 1.9]], u * .3, "#1d4f9f"); line([[.2, .95], [.26, 1.9]], u * .3, "#1d4f9f"); line([[0, .1], [0, .85]], u * .62, "#ffc23a"); c.fillStyle = "#e0a177"; c.beginPath(); c.arc(x, cy - .52 * u, u * .33, 0, 7); c.fill(); c.fillStyle = "#4b2f1d"; c.beginPath(); c.arc(x, cy - .58 * u, u * .34, Math.PI, 0); c.fill();
+  [-1, 1].forEach((d, i) => { const m = P.a[i].map((v, j) => v + (P.b[i][j] - v) * e), big = P.fx === "push" ? 1 + e * 1.1 : 1; line([[d * .36, .08], [m[0], m[1]], [m[2], m[3]]], u * .22, "#ffc23a"); c.fillStyle = "#e0a177"; c.strokeStyle = "#1d2a44"; c.lineWidth = u * .05; c.beginPath(); c.arc(x + m[2] * u, cy + m[3] * u, u * .17 * big, 0, 7); c.fill(); c.stroke(); });
+  if (P.fx === "push") { c.globalAlpha = 1 - e; c.strokeStyle = "#2fb7f0"; c.lineWidth = u * .1; c.beginPath(); c.arc(x, cy + .1 * u, u * (.6 + e * .9), 0, 7); c.stroke(); }
+  c.restore();
+}
+const picture = p => { if (!FIGS[p]) { const c = mk(260, 260), at = { fly: 480 * Math.PI, jump: 420 * Math.PI / 2, fireworks: 170 * Math.PI }[p] ?? 480 * Math.PI; figure(c.getContext("2d"), p, 130, 118, 250, at); FIGS[p] = c.toDataURL(); } return FIGS[p]; };
+const NICE = { push: "Bum!", grow: "Uriaș!", shrink: "Mic de tot!", lift: "Plutesc!", jump: "Hop, sus!", fly: "Zburăm!", night: "Noapte!", day: "Zi!", ice: "Ninge!", thaw: "S-a topit!", fireworks: "Artificii!" };
+// citește gesturile și pornește puterile; rulează la fiecare imagine de la cameră
+function heroMoves(b, st) {
+  const w = C3.world, A = C3.act; st.g ||= new E.Gestures(); const hand = (h, i) => ({ x: -(h.x - b.sh.x) / b.T, y: (h.y - b.sh.y) / b.T, z: reach(b, i), v: h.v }), o = st.g.step(hand(b.hands[0], 0), hand(b.hands[1], 1), ctl.dt, w.mode);
+  st.G = o; const air = w.mode === "fly" || w.mode === "land";
+  if (w.mode === "ground" && jumped(st, b)) { st.g.stopSize(); o.size = null; A.jump(); noise(.7, 300, .25, 2400); }
+  if (o.wings && (w.mode === "ground" || w.mode === "land" || w.mode === "jump")) { A.fly(); noise(.9, 400, .22, 1800); }
+  A.size(o.size); A.lift(o.up && !air && w.mode !== "jump");
+  for (const e of o.ev) {
+    if (e === "push") { A.push(); noise(.45, 1800, .32, 160); }
+    if (e === "sky") { w.nightTo ? A.day() : A.night(); tone(w.nightTo ? [784, 587, 440, 330] : [330, 440, 587, 784], .2, "sine", .7, .14); }
+    if (e === "cross") { A.ice(!w.iceTo); tone([1568, 1976, 2349, 2637], .16, "sine", .5, .1); }
+    if (e === "clap1") SFX.tick(); if (e === "clap") { A.fireworks(); tone([300, 1400], .3, "sine", 1, .1); }
+    if (e === "down" && w.mode === "fly") { A.land(); speak("Aterizăm!"); }
+  }
+}
+// ce s-a întâmplat de la ultima verificare
+const happened = () => { const e = new Set(C3.world.ev); C3.world.ev.clear(); return e; };
+function drawHero(b, st, dt) {
+  const w = C3.world, live = phase === "go" && !st.pause; if (!live && w.size != null) C3.act.size(null);
+  C3.draw(ctx, D3, heroJ(b), heroLook(), { w: W, h: H, dt, skin: kid().skin, blink: ctl.now % 3400 < 130, g: st.G });
+  if (phase !== "go") return; if (st.G?.k > .12 && live) ring(ctx, W / 2, H * .42, Math.min(W, H) * .09, Math.min(1, st.G.k));
+  const sd = w.star && live ? C3.starSide() : 0; if (Math.abs(sd) > (W > H ? .55 : .3)) { const q = Math.sign(sd), z = Math.min(W, H) * .07; ctx.save(); ctx.translate(W / 2 + q * (W / 2 - z * 1.6), H * .5); ctx.scale(q, 1); ctx.fillStyle = "#ffc93c"; ctx.strokeStyle = "#1d2a44"; ctx.lineWidth = 6; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(z, 0); ctx.lineTo(-z * .5, -z); ctx.lineTo(-z * .1, 0); ctx.lineTo(-z * .5, z); ctx.closePath(); ctx.stroke(); ctx.fill(); ctx.restore(); }
+  const p = st.card; if (!p || st.pause) return;      // cartonașul cu gestul
+  const s = W > 760 ? 200 : 124, x = W > 760 ? 26 : 10, y = W > 760 ? H * .24 : $("q").getBoundingClientRect().bottom + 8; ctx.save(); ctx.fillStyle = "rgba(255,255,255,.95)"; ctx.strokeStyle = "#ffc93c"; ctx.lineWidth = 6; ctx.beginPath(); ctx.roundRect(x, y, s, s * 1.2, 22); ctx.fill(); ctx.stroke(); figure(ctx, p, x + s / 2, y + s * .5, s * .95, ctl.now); ctx.restore(); num(ctx, E.POWERS[p].name, x + s / 2, y + s * 1.08, s * .115, "#1d2a44", null);
+}
+const EROI = {
+  misiuni: {
+    name: "Școala de eroi", hero: true, color: "#e23b34", bg: "#2b6fb5", target: () => E.MISSIONS.length, short: "10 misiuni prin oraș: înveți fiecare putere și ajuți orașul. Celelalte puteri merg și ele oricând.",
+    icon: cover(4),
+    update(b, st) {
+      const w = C3.world; if (!st.on) { st.on = true; st.list = [...E.MISSIONS]; C3.reset(); }
+      if (!st.m) {
+        if (w.mode === "fly") C3.act.land(); if (w.mode !== "ground") { st.G = null; return; }
+        const m = st.m = st.list.shift(); m.prep?.(C3); happened(); w.stars = 0; w.wantStar = !!m.stars; st.t = st.up2 = 0; st.g = null; st.card = m.p; st.helped = false; setQ(m.title); ctl.hint(E.POWERS[m.p].how); speak(`${m.say} ${E.POWERS[m.p].how}`);
+      }
+      heroMoves(b, st); const m = st.m, ev = happened(), e = m.ev || m.p; st.t += ctl.dt; if (w.lift) st.up2 += ctl.dt;
+      if (m.stars) ctl.hint(w.mode === "fly" ? `Stele: ${w.stars} din ${m.stars}. Apleacă brațele ca să virezi.` : E.POWERS.fly.how);
+      if (st.t > 16 && !st.again) { st.again = true; speak(E.POWERS[m.p].how); }
+      const done = m.stars ? w.stars >= m.stars : e === "lift" ? st.up2 > 1.8 : e === "shrink" ? ev.has("shrink") && w.focus?.k < .6 : e === "grow" ? ev.has("grow") && w.focus?.k > 1.9 : ev.has(e), help = !done && st.t > (m.stars ? 100 : 45);
+      if (!done && !help) return;
+      if (help && !m.stars) { const A = C3.act; ({ push: () => A.push(), shrink: () => { w.focus.to = w.focus.base = .4; }, grow: () => { w.focus.to = w.focus.base = 2.6; }, jump: () => A.jump(), lift: () => A.lift(true), night: () => m.ev ? A.day() : A.night(), fireworks: () => A.fireworks(), ice: () => A.ice(true) })[m.p]?.(); speak("Te ajut eu!"); }
+      micAnswer(done); w.wantStar = false; ctl.rep({ x: VW / 2, y: VH * .35 }, help ? "Te-am ajutat eu! Mergem mai departe." : m.ok); setQ(m.ok); st.wait(m.p === "fireworks" ? 4200 : 3000, () => { C3.act.lift(false); happened(); st.m = null; st.again = false; });
+    },
+    draw: drawHero,
+  },
+  oras: {
+    name: "Orașul tău", hero: true, color: "#2f7cf6", bg: "#2b6fb5", target: () => [12, 20, 30][db.len], short: "Joacă liberă: zbori, împingi, mărești, faci noapte sau iarnă, când vrei tu. Primești câte o stea pentru fiecare putere și stelele prinse în zbor.",
+    icon: cover(5),
+    update(b, st) {
+      const w = C3.world; if (!st.on) { st.on = true; st.seen = new Set(); C3.reset(); w.wantStar = true; st.ct = 0; speak("Orașul e al tău! Folosește ce putere vrei."); }
+      heroMoves(b, st); st.ct += ctl.dt; if (st.said && ctl.now > st.said) { st.said = 0; }
+      const L = Object.keys(E.POWERS), left = L.filter(p => !st.seen.has(p)); if (st.ct > 9 || !st.card || st.seen.has(st.card)) { st.ct = 0; const i = left.indexOf(st.card); st.card = left.length ? left[(i + 1) % left.length] : null; }
+      if (!st.said) { setQ(w.mode === "fly" ? "Prinde stelele!" : "Ce putere folosești?"); ctl.hint(w.mode === "fly" ? "Apleacă brațele ca să virezi, lasă-le jos ca să aterizezi." : st.card ? E.POWERS[st.card].how : "Le știi pe toate! Zboară după stele."); }
+      const got = t => { round.n++; round.ok++; ctl.rep({ x: VW / 2, y: VH * .35 }, t); };
+      for (const e of happened()) { if (e === "star") got("O stea!"); else if (NICE[e]) { setQ(NICE[e]); st.said = ctl.now + 1600; const k = e === "day" ? "night" : e === "thaw" ? "ice" : e; if (!st.seen.has(k)) { st.seen.add(k); got(NICE[e]); } } }
+      if (count >= target) st.wait(2600, () => {});
+    },
+    draw: drawHero,
+  },
+};
+Object.assign(GAMES, EROI);
+const heroic = () => !!GAMES[plan[0]]?.hero;
 const stylish = () => !!GAMES[plan[0]]?.style;
 // Cronometrul apare abia când copilul știe destule înmulțiri
 const ninjaReady = () => M.pool("x", kid()).filter(f => M.known(kid().stats[M.keyOf("x", f.a, f.b)])).length >= 8;
@@ -975,6 +1069,7 @@ const GROUPS = {
     { name: "Înmulțiri", btn: "coral", desc: "Întâi vezi ce înseamnă, apoi înveți tabla pe ritm, apoi răspunzi repede.", ids: ["cosuri", "toba", "ninja"] },
   ] },
   magie: { tab: "Magie", age: "toate vârstele", series: [] },
+  eroi: { tab: "Superputeri", age: "toate vârstele", series: [{ name: "Orașul supereroilor", desc: "Un singur oraș 3D, în care toate puterile tale merg oricând. Eroul poartă hainele alese la Modă și o pelerină.", btn: "coral", ids: Object.keys(EROI) }] },
   moda: { tab: "Modă", age: "toate vârstele", series: [{ name: "Atelierul de modă", desc: "Personajul îți copiază mișcările și poartă hainele alese de tine.", btn: "coral", ids: Object.keys(MODA) }] },
 };
 const icon = id => `<svg viewBox="0 0 306 120" style="background:${GAMES[id].bg}" aria-hidden="true"><style>.n text{fill:#fff;stroke:#1d2a44;stroke-width:6;paint-order:stroke;font-family:"Baloo 2",sans-serif;font-weight:800;text-anchor:middle}</style>${GAMES[id].icon}</svg>`;
@@ -993,10 +1088,11 @@ function renderHome() {
   $("stStars").textContent = kid().stars; $("stKnown").textContent = s.filter(M.known).length; $("stFast").textContent = s.filter(M.fast).length; $("stStreak").textContent = streak();
   const G2 = GROUPS[kid().group] || GROUPS.mici;
   $("tabs").innerHTML = Object.entries(GROUPS).map(([g, x]) => `<button data-group="${g}" aria-pressed="${x === G2}">${x.tab}<small>${x.age}</small></button>`).join("");
-  $("seriesList").innerHTML = G2.series.map(s => `<section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}</p></div><button class="big ${s.btn}" data-play="${s.some ? M.shuffle(s.ids).slice(0, s.some) : s.ids}">${s.some ? "Bobo alege 3 jocuri" : `Joacă toate ${s.ids.length}`}</button></div>
+  $("seriesList").innerHTML = G2.series.map(s => `<section class="series"><div class="series-head"><div><h2>${s.name}</h2><p>${s.desc}</p></div><button class="big ${s.btn}" data-play="${s.some ? M.shuffle(s.ids).slice(0, s.some) : s.ids}">${s.some ? "Bobo alege 3 jocuri" : s.ids.length === 2 ? "Joacă pe amândouă" : `Joacă toate ${s.ids.length}`}</button></div>
     <div class="cards">${s.ids.map(id => `<div class="card">${icon(id)}<h3>${GAMES[id].name}</h3><p>${GAMES[id].short}</p><button data-play="${id}">Joacă</button></div>`).join("")}</div></section>`).join("");
   if (G2 === GROUPS.magie) $("seriesList").innerHTML = `<section class="series"><div class="magic">${icon("magie")}<div><h2>${GAMES.magie.name}</h2><p>Bobo îți dă un indiciu, tu faci semnul din degete, iar magia se întâmplă: ceva apare, dispare, își schimbă culoarea sau se transformă. Sunt 10 magii.</p><button class="big grape" data-play="magie">Începe magiile</button></div></div>
     <h2 style="margin-top:22px">Cartea ta de magii: ${kid().magii.length} din ${G.SPELLS.length}</h2><div class="book">${G.SPELLS.map(p => kid().magii.includes(p.id) ? `<div class="spell got">${G.signSVG(p.sign).replace("<svg ", `<svg aria-hidden="true" `)}<b>${p.name}</b></div>` : `<div class="spell"><i>?</i><b>${p.name}</b></div>`).join("")}</div></section>`;
+  if (G2 === GROUPS.eroi) $("seriesList").insertAdjacentHTML("beforeend", `<section class="series"><h2>Puterile tale</h2><div class="powers">${Object.entries(E.POWERS).map(([p, x]) => `<div><img src="${picture(p)}" alt="" width="130" height="130"><b>${x.name}</b><span>${x.how}</span></div>`).join("")}</div></section>`);
   if (G2 === GROUPS.moda) {
     const al = kid().album;
     $("seriesList").insertAdjacentHTML("beforeend", `<section class="series"><h2>Personajul tău</h2><div class="skins">${D.SKINS.map((c, i) => `<button data-skin="${i}" aria-pressed="${i === kid().skin}" aria-label="Culoarea pielii ${i + 1}" style="background:${c}"></button>`).join("")}</div>
@@ -1116,13 +1212,18 @@ let plan = [], idx = 0, phase = "idle", phaseAt = 0, game = null, st = {}, count
 let magicHands = [];
 let body = null, smooth = null, prevHands = null, lastPose = 0, okSince = 0, seenAt = 0;
 async function start(ids, btn) {
+  if (GAMES[ids[0]].hero) {
+    const old = btn.textContent; btn.disabled = true; btn.textContent = "Construiesc orașul…"; $("err").textContent = "";
+    try { await loadCity(); await D3.ensure(Object.values(heroLook())); C3.reset(); } catch (e) { console.warn(e); $("err").textContent = "Nu am putut încărca orașul 3D. Verifică internetul sau încearcă alt browser."; $("err").scrollIntoView({ block: "center" }); return; }
+    finally { btn.disabled = false; btn.textContent = old; }
+  }
   if (GAMES[ids[0]].style) {
     const old = btn.textContent; btn.disabled = true; btn.textContent = "Pregătesc hainele…"; $("err").textContent = "";
     try { await load3D(); await D3.ensure(Object.values(kid().look)); bgPic("dulap"); bgPic("podium"); } catch (e) { console.warn(e); $("err").textContent = "Nu am putut încărca hainele 3D. Verifică internetul sau încearcă alt browser."; $("err").scrollIntoView({ block: "center" }); return; }
     finally { btn.disabled = false; btn.textContent = old; }
   }
   if (!(await startCamera(btn, !!GAMES[ids[0]].magic))) return;
-  plan = ids; idx = 0; body = smooth = prevHands = null; magicHands = []; bits = []; dust = []; $("q").classList.toggle("text", !!(GAMES[ids[0]].magic || GAMES[ids[0]].style));
+  plan = ids; idx = 0; body = smooth = prevHands = null; magicHands = []; bits = []; dust = []; $("q").classList.toggle("text", !!(GAMES[ids[0]].magic || GAMES[ids[0]].style || GAMES[ids[0]].hero));
   session = { stars: 0, asked: 0, retry: [], recent: [], learned: new Set(), ms: [] };
   show("stage"); $("coachSvg").innerHTML = boboSVG(); hud(false); setPhase("check");
 }
@@ -1169,7 +1270,7 @@ function finish() {
   if (phase === "go") logRound();
   phase = "idle"; beat.stop(); hud(false); kid().stars += session.stars; save(); $("dots").innerHTML = "";
   const avg = session.ms.length ? session.ms.reduce((a, b) => a + b, 0) / session.ms.length : 0, L = [...session.learned].map(nice), hard = session.retry.map(r => `${r.f.a} ${symbol(r.f)} ${r.f.b}`);
-  msg(`<h2>${session.stars ? magic() ? "Ești un magician adevărat!" : stylish() ? "Ce stil grozav!" : "Ai fost grozav!" : "Gata pentru acum!"}</h2><div class="bigstars">${session.stars} ★</div>
+  msg(`<h2>${session.stars ? magic() ? "Ești un magician adevărat!" : heroic() ? "Orașul are un erou nou!" : stylish() ? "Ce stil grozav!" : "Ai fost grozav!" : "Gata pentru acum!"}</h2><div class="bigstars">${session.stars} ★</div>
     ${avg ? `<div class="pill">Timp mediu pe răspuns: ${sec(avg)}</div>` : ""}${L.length ? `<div class="pill gold">Acum știi și: ${L.slice(0, 6).join(", ")}</div>` : ""}${hard.length ? `<div class="pill">Mai exersăm: ${hard.slice(0, 4).join(", ")}</div>` : ""}
     <p style="margin-top:16px"><button class="big" id="again">Încă o dată</button> <button id="homeBtn">Acasă</button></p>`);
   $("again").onclick = e => start(plan, e.currentTarget); $("homeBtn").onclick = goHome;
@@ -1236,6 +1337,7 @@ function loop(now) {
   ctx.fillStyle = "#7cc4ff"; ctx.fillRect(0, 0, W, H);
   if (!DEMO && video.readyState >= 2) { ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, ox, oy, VW * scale, VH * scale); ctx.restore(); }
   if (magic()) { if (phase === "go") game.draw(magicHands, st); else for (const h of magicHands) { const v = toScreen(h.p[any(TIPS)]); sprinkle(v.x, v.y, 60); } drawDust(dt); }
+  else if (heroic() && phase !== "check") { drawHero(body, st, dt); mirror(); }
   else if (stylish() && phase !== "check") {
     room(game?.bg2(st)); mirror();
     if (phase === "go") { if (!body || st.pause) st.J = dollJ(body, st.k ? .82 * clamp(st.k, .8, 1.25) : 1); game.draw(body, st); } else drawMe({});
@@ -1246,4 +1348,4 @@ function loop(now) {
 }
 renderHome();
 requestAnimationFrame(loop);
-if (DEMO) window.__t = { get st() { return st; }, get phase() { return phase; }, get count() { return count; }, get body() { return body; }, get target() { return target; }, db, G, D, get D3() { return D3; }, skip() { phaseAt -= 9000; }, M, get W() { return [VW, VH]; } };
+if (DEMO) window.__t = { get st() { return st; }, get phase() { return phase; }, get count() { return count; }, get body() { return body; }, get target() { return target; }, db, G, D, get D3() { return D3; }, get C3() { return C3; }, E, skip() { phaseAt -= 9000; }, M, get W() { return [VW, VH]; } };

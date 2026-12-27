@@ -77,7 +77,7 @@ const setQ = (n, q) => { WQ[n] = info.par[n] ? WQ[info.par[n]].clone().multiply(
 // J: articulațiile în pixeli, ca în moda.js; întoarce palmele, tot în pixeli
 function pose(J, turn = 0) {
   const T = J.T, u = PROP.m / T, mid = { x: (J.ls.x + J.rs.x) / 2, y: (J.ls.y + J.rs.y) / 2 }, w = p => V3((p.x - mid.x) * u, rest.uaL.y - (p.y - mid.y) * u, 0), t = performance.now() / 1000;
-  WP.hips = rest.hips.clone(); setQ("hips", E(0, turn, 0)); posOf("spine"); setQ("spine", E(0, 0, 0)); posOf("chest"); setQ("chest", E(Math.sin(t * 1.7) * .008, 0, 0)); posOf("neck"); setQ("neck", E(0, (J.yaw || 0) * .4, -(J.tilt || 0) * .4)); posOf("head"); setQ("head", E(0, (J.yaw || 0) * .6, -(J.tilt || 0) * .6));
+  WP.hips = rest.hips.clone(); setQ("hips", E(0, turn, 0)); posOf("spine"); setQ("spine", E(0, 0, 0)); posOf("chest"); setQ("chest", E(Math.sin(t * 1.7) * .008, 0, 0)); posOf("neck"); setQ("neck", E((J.nod || 0) * .5, (J.yaw || 0) * .4, -(J.tilt || 0) * .4)); posOf("head"); setQ("head", E((J.nod || 0) * .5, (J.yaw || 0) * .6, -(J.tilt || 0) * .6));
   for (const [s, k, g] of [["R", "l", -1], ["L", "r", 1]]) {          // stânga ecranului = brațul drept al personajului
     posOf("cla" + s); const el = w(J[k + "e"]), wr = w(J[k + "w"]), up = clamp((el.y - rest["ua" + s].y) / .24, -1, 1);
     setQ("cla" + s, E(0, 0, g * (up > -.6 ? (up + .6) * .24 : 0))); posOf("ua" + s);
@@ -102,14 +102,24 @@ function dress(look, skin) {
   const g = info.geo[0]; g.index.array.set(out); g.index.needsUpdate = true; g.setDrawRange(0, n); bodyParts[0].material.map = texture("mh:skin" + skin, false, 1); bodyParts[0].material.needsUpdate = true;
 }
 let size = "", lastT = 0, slow = 0, eco = 0;
+const resize = (w, h, d) => { const s = [w, h, d].join(); if (s !== size) { size = s; R.setPixelRatio(d); R.setSize(w, h, false); } };
+// pentru orașul supereroilor (oras3d.js): același personaj, așezat în altă scenă. J e în lungimi de trunchi.
+export const stage = () => ({ THREE, R, root, resize, env: scene.environment, foot: rest.uaL.y - PROP.feet * PROP.m, bones: WP, rest });
+export function actor(J, look, skin, blink) {
+  sun.visible = false; dress(look, skin); pose(J); for (const m of bodyParts) if (m.morphTargetInfluences) m.morphTargetInfluences[0] = blink ? 1 : 0;
+  if (items[look.bag]?.hang) items[look.bag].group.visible = false;      // mâinile eroului rămân libere
+  return ["L", "R"].map(s => V3().copy(palm0).multiply(V3(s === "L" ? 1 : -1, 1, 1)).applyQuaternion(WQ["ha" + s]).add(WP["ha" + s]));
+}
 // desenează personajul peste un canvas 2D (w × h, în pixeli CSS)
 export function draw(ctx, J, look, { skin = 0, blink = false, w = innerWidth, h = innerHeight, turn = 0, d = Math.min(devicePixelRatio || 1, 1.5) } = {}) {
   if (!info) return false;
   // pe un telefon mai lent scade singur calitatea: întâi rezoluția, apoi umbrele
   const now = performance.now(), dt = now - lastT; lastT = now; if (dt > 4 && dt < 400) { slow = slow * .95 + dt * .05; if (slow > 42 && eco < 2) { eco++; slow = 0; if (eco === 2) sun.castShadow = false; } }
   if (eco) d = Math.min(d, 1);
-  const s = [w, h, d].join(); if (s !== size) { size = s; R.setPixelRatio(d); R.setSize(w, h, false); }
+  if (root.parent !== scene) { scene.add(root); root.rotation.set(0, 0, 0); sun.visible = true; root.getObjectByName("pelerina")?.removeFromParent(); }      // înapoi din orașul supereroilor
+  resize(w, h, d);
   const k = J.T / PROP.m; cam.left = 0; cam.right = w / k; cam.top = 0; cam.bottom = -h / k; cam.updateProjectionMatrix();
+  if (items[look.bag]?.hang) items[look.bag].group.visible = true;
   root.position.set((J.ls.x + J.rs.x) / 2 / k, -(J.ls.y + J.rs.y) / 2 / k - rest.uaL.y, 0);
   dress(look, skin); pose(J, turn); for (const m of bodyParts) if (m.morphTargetInfluences) m.morphTargetInfluences[0] = blink ? 1 : 0;
   const bag = items[look.bag]; if (bag?.hang) { const s2 = "L"; bag.group.position.copy(palm0.clone().applyQuaternion(WQ["ha" + s2]).add(WP["ha" + s2])); bag.group.rotation.set(0, bag.hang === 3 ? turn + .35 : turn, bag.hang === 2 ? .06 : 0); }

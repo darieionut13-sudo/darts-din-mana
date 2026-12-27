@@ -37,8 +37,8 @@ p{margin:0}
 .kids{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .kids button{padding:6px 16px;border-radius:999px}
 .kids button[aria-pressed=true]{background:var(--ink);color:#fff}
-.tabs{display:flex;gap:12px;margin-bottom:22px}
-.tabs button{flex:1;font-size:clamp(19px,2.6vw,26px);line-height:1.15;padding:14px 12px}
+.tabs{display:flex;gap:10px;margin-bottom:22px}
+.tabs button{flex:1;font-size:clamp(18px,2.1vw,24px);line-height:1.15;padding:14px 8px}
 .tabs button small{display:block;font-size:16px;font-weight:600;color:var(--muted)}
 .tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
 .tabs button[aria-pressed=true] small{color:#d5def0}
@@ -46,6 +46,7 @@ p{margin:0}
 .magic{display:grid;grid-template-columns:minmax(0,1.1fr) 1fr;gap:24px;align-items:center;background:#2d2359;color:#fff;border-radius:28px;padding:22px 26px}
 .magic svg{width:100%;border-radius:18px}.magic p{color:#ddd3ff;font-size:19px;margin:4px 0 16px}.magic h2{font-size:36px}
 .skins{display:flex;gap:12px;margin-top:10px}.skins button{width:58px;height:58px;padding:0;border-radius:50%;border:4px solid #fff}.skins [aria-pressed=true]{outline:5px solid #1d2a44}
+.powers{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin-top:10px}.powers div{background:#fff;border-radius:20px;padding:12px 14px 14px;display:grid;justify-items:center;text-align:center;line-height:1.25;align-content:start}.powers b{font-size:21px}.powers span{color:var(--muted);font-size:16px}
 .album img{width:100%;border-radius:18px;display:block}
 .book{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:10px}
 .spell{background:#e6dcff;border-radius:20px;padding:12px;text-align:center;line-height:1.15;color:#4b4170;display:grid;grid-template-rows:96px auto;gap:8px;place-items:center}
@@ -121,7 +122,7 @@ table{border-collapse:collapse;font-size:16px}
 .maps{display:flex;flex-wrap:wrap;gap:20px 40px}
 .maps h3{margin:8px 0 4px}
 .note{background:#fff3d6;border-radius:18px;padding:14px 18px;font-size:17px;color:#5a4410;margin-bottom:16px}
-@media(max-width:760px){.magic{grid-template-columns:1fr}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs button{font-size:17px;padding:10px 6px}.tabs button small{font-size:14px}#q.text{padding:8px 14px 10px}#q.text #qText{font-size:23px}#q.text #hint{font-size:17px}.hero{grid-template-columns:1fr;text-align:center}.hero .bobo{margin:0 auto;width:110px;height:110px}.stats,.kids{justify-content:center}
+@media(max-width:760px){.magic{grid-template-columns:1fr}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tabs button{font-size:17px;padding:10px 6px}.tabs button small{font-size:14px}.tabs button:last-child:nth-child(odd){grid-column:1/-1}#q.text{padding:8px 14px 10px}#q.text #qText{font-size:23px}#q.text #hint{font-size:17px}.hero{grid-template-columns:1fr;text-align:center}.hero .bobo{margin:0 auto;width:110px;height:110px}.stats,.kids{justify-content:center}
  #q{left:12px;transform:none;max-width:calc(100% - 116px);padding:6px 16px 8px}#qText{font-size:clamp(24px,8vw,40px)}#hint{font-size:16px}
  .counter{width:84px;height:84px}.counter b{font-size:28px}.counter::before{inset:8px}.counter span{font-size:13px}#coach svg{width:66px;height:66px}#say{font-size:16px;margin-bottom:46px;max-width:150px}}
 @media(prefers-reduced-motion:reduce){.counter.bump,#coach.jump svg{animation:none}}
@@ -135,7 +136,7 @@ table{border-collapse:collapse;font-size:16px}
       <svg class="bobo" viewBox="0 0 160 160" aria-hidden="true" id="boboHome"></svg>
       <div>
         <h1>Lumea lui Bobo</h1>
-        <p>Calcule, magie și modă, jucate cu tot corpul. Bobo te vede prin cameră!</p>
+        <p>Calcule, magie, modă și superputeri, jucate cu tot corpul. Bobo te vede prin cameră!</p>
         <div class="kids" id="kids"></div>
         <div class="stats">
           <div><b id="stStars">0</b>stele adunate</div>
@@ -199,6 +200,6 @@ table{border-collapse:collapse;font-size:16px}
   <div class="bottom"><div id="dots"></div><button id="stop">Stop</button></div>
 </div>
 <video id="video" playsinline muted hidden></video>
-<script type="module" src="joc.js?v=8"></script>
+<script type="module" src="joc.js?v=9"></script>
 </body>
 </html>
